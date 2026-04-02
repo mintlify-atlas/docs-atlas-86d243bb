@@ -1,97 +1,87 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "RuboCop"
+description: "A Ruby static code analyzer and formatter that enforces community style guides and automatically corrects offenses."
 ---
 
-## Setting up
+RuboCop is a Ruby static code analyzer (linter) and code formatter. Out of the box it enforces many of the guidelines outlined in the community [Ruby Style Guide](https://rubystyle.guide). Apart from reporting problems in your code, RuboCop can also automatically fix many of them for you.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install RuboCop via gem or Bundler and get up and running in seconds.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run your first analysis and understand the output in minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="CLI Reference" icon="terminal" href="/usage/cli-reference">
+    Explore every command-line flag and option available in RuboCop.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Configuration" icon="sliders" href="/configuration/overview">
+    Customize RuboCop's behavior with `.rubocop.yml` to match your style.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Key features
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Autocorrect" icon="wand-magic-sparkles" href="/usage/autocorrect">
+    Automatically fix many detected offenses with a single flag.
+  </Card>
+  <Card title="Cop departments" icon="shield-check" href="/cops/overview">
+    Browse Layout, Lint, Style, Metrics, Naming, Security, and more.
+  </Card>
+  <Card title="LSP support" icon="plug" href="/usage/lsp">
+    Real-time feedback in your editor via the built-in Language Server.
+  </Card>
+  <Card title="Plugins" icon="puzzle-piece" href="/extensions/plugins">
+    Extend with rubocop-rails, rubocop-rspec, rubocop-performance, and more.
+  </Card>
+  <Card title="Custom cops" icon="code" href="/extensions/custom-cops">
+    Write your own cops to enforce project-specific conventions.
+  </Card>
+  <Card title="Formatters" icon="file-lines" href="/extensions/formatters">
+    Output results as JSON, JUnit, GitHub Actions annotations, HTML, and more.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started
 
-## Need inspiration?
+<Steps>
+  <Step title="Install RuboCop">
+    Add RuboCop to your project:
+    ```bash
+    gem install rubocop
+    ```
+    Or with Bundler, add to your `Gemfile`:
+    ```ruby
+    gem 'rubocop', require: false
+    ```
+  </Step>
+  <Step title="Run your first analysis">
+    From your Ruby project's root directory:
+    ```bash
+    rubocop
+    ```
+    RuboCop will analyze all `.rb` files and report any style offenses.
+  </Step>
+  <Step title="Auto-correct offenses">
+    Fix safe offenses automatically:
+    ```bash
+    rubocop --autocorrect
+    ```
+  </Step>
+  <Step title="Configure for your project">
+    Create a `.rubocop.yml` to customize behavior:
+    ```yaml
+    AllCops:
+      TargetRubyVersion: 3.2
+      NewCops: enable
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    Style/StringLiterals:
+      EnforcedStyle: double_quotes
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Use `rubocop --auto-gen-config` to generate a `.rubocop_todo.yml` that disables all currently failing cops, letting you adopt RuboCop gradually in an existing project.
+</Tip>

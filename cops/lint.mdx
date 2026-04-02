@@ -1,0 +1,168 @@
+---
+title: "Lint cops"
+description: "Lint cops check for ambiguities, probable bugs, and bad practices in Ruby code. They implement Ruby's built-in lint checks and add many more."
+---
+
+Lint cops check for ambiguities and possible errors in your code. RuboCop implements, in a portable way, all built-in MRI lint checks (equivalent to `ruby -wc`) and adds a large number of additional lint checks.
+
+<Warning>
+  Disabling Lint cops is generally a bad idea. Unlike Style cops, Lint violations often indicate real bugs or code that behaves differently than the author intended.
+</Warning>
+
+## Running Lint cops
+
+Run only Lint cops with the `-l` / `--lint` flag:
+
+```bash
+rubocop --lint
+```
+
+The `--lint` flag can be combined with `--only` to run all enabled Lint cops plus a specific additional cop:
+
+```bash
+rubocop --lint --only Style/StringLiterals
+```
+
+## Severity
+
+Lint cops default to the `warning` severity level, which is higher than the `convention` level used by most Style cops. This means Lint offenses stand out more prominently in output and are more likely to be treated as errors in CI.
+
+## Key cops
+
+<AccordionGroup>
+  <Accordion title="Lint/AmbiguousBlockAssociation">
+    Checks for ambiguous block association with a method when an argument is passed without parentheses. The block may be associated with either the outer or inner method call.
+
+    ```ruby
+    # bad — is the block passed to `some_method` or to `a`?
+    some_method a { |val| puts val }
+
+    # good — parentheses remove the ambiguity
+    some_method(a { |val| puts val })
+    # or (different meaning)
+    some_method(a) { |val| puts val }
+    ```
+
+    Common in RSpec: use `AllowedMethods: [change]` to permit `expect { }.to change { }`.
+  </Accordion>
+
+  <Accordion title="Lint/Debugger">
+    Checks for calls to debugger methods that are likely to have been left in accidentally (`binding.pry`, `byebug`, `debugger`, `pp`, etc.).
+
+    ```ruby
+    # bad
+    def some_method
+      binding.pry
+      do_something
+    end
+
+    # good
+    def some_method
+      do_something
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/DuplicateHashKey">
+    Checks for duplicate keys in hash literals. Later duplicate keys silently overwrite earlier ones, which is almost always a mistake.
+
+    ```ruby
+    # bad
+    hash = { foo: 1, bar: 2, foo: 3 }
+
+    # good
+    hash = { foo: 1, bar: 2 }
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/SuppressedException">
+    Checks for `rescue` blocks that swallow exceptions without any action. Silent rescues make debugging extremely difficult.
+
+    ```ruby
+    # bad
+    begin
+      do_something
+    rescue
+    end
+
+    # good
+    begin
+      do_something
+    rescue StandardError => e
+      log_error(e)
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/UnusedMethodArgument">
+    Checks for method arguments that are declared but never used. Unused arguments can be prefixed with `_` to signal they are intentionally ignored.
+
+    ```ruby
+    # bad
+    def foo(x, y)
+      x
+    end
+
+    # good
+    def foo(x, _y)
+      x
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/UnusedBlockArgument">
+    Similar to `Lint/UnusedMethodArgument`, but for block arguments.
+
+    ```ruby
+    # bad
+    [1, 2, 3].each do |i, j|
+      puts i
+    end
+
+    # good
+    [1, 2, 3].each do |i, _j|
+      puts i
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/UriEscapeUnescape">
+    Checks for uses of `URI.escape` and `URI.unescape`, which are deprecated. Use `CGI.escape` / `CGI.unescape` or `ERB::Util.url_encode` instead.
+
+    ```ruby
+    # bad
+    URI.escape('http://example.com/path with spaces')
+    URI.unescape('%2F')
+
+    # good
+    CGI.escape('http://example.com/path with spaces')
+    CGI.unescape('%2F')
+    ```
+  </Accordion>
+
+  <Accordion title="Lint/MissingSuper">
+    Checks for missing `super` calls in `initialize` methods of classes that inherit from another class. Forgetting `super` can leave the parent class uninitialized.
+
+    ```ruby
+    # bad
+    class Child < Parent
+      def initialize
+        @value = 1
+      end
+    end
+
+    # good
+    class Child < Parent
+      def initialize
+        super
+        @value = 1
+      end
+    end
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+- [Configuration overview](/configuration/overview) — configuring cops in `.rubocop.yml`
+- [Cops overview](/cops/overview) — all departments at a glance

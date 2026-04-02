@@ -1,0 +1,233 @@
+---
+title: "Style cops"
+description: "Style cops enforce stylistic consistency based on the Ruby Style Guide. With over 300 cops, Style is the largest RuboCop department."
+---
+
+Style cops check for stylistic consistency in your code. Most are based on the [Ruby Style Guide](https://rubystyle.guide). Style is the largest department in RuboCop, with over 300 cops covering everything from preferred hash syntax to method naming patterns.
+
+Most Style cops support multiple `EnforcedStyle` options, so you can adapt them to your team's preferences rather than being forced into a single convention.
+
+## String style
+
+<AccordionGroup>
+  <Accordion title="Style/StringLiterals">
+    Enforces consistent use of single or double quotes for string literals. The default is `single_quotes` (prefer `'` unless the string contains special characters that require double quotes).
+
+    ```ruby
+    # bad (EnforcedStyle: single_quotes)
+    x = "hello"
+
+    # good
+    x = 'hello'
+    x = "hello #{name}"    # double quotes required for interpolation
+    x = "it's fine"        # double quotes required to avoid escaping
+    ```
+
+    ```yaml
+    Style/StringLiterals:
+      EnforcedStyle: single_quotes  # or double_quotes
+    ```
+  </Accordion>
+
+  <Accordion title="Style/FrozenStringLiteralComment">
+    Enforces (or forbids) the `# frozen_string_literal: true` magic comment at the top of files. Frozen string literals improve performance and prevent accidental mutation.
+
+    ```ruby
+    # bad (EnforcedStyle: always — comment is missing)
+    x = 'hello'
+
+    # good
+    # frozen_string_literal: true
+
+    x = 'hello'
+    ```
+
+    ```yaml
+    Style/FrozenStringLiteralComment:
+      EnforcedStyle: always  # always, never, or when_needed
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Block style
+
+<AccordionGroup>
+  <Accordion title="Style/BlockDelimiters">
+    Enforces the use of `{ }` for single-line blocks and `do...end` for multi-line blocks (or vice versa, depending on `EnforcedStyle`).
+
+    ```ruby
+    # bad (EnforcedStyle: line_count_based)
+    [1, 2, 3].each do |n| puts n end  # single-line — should use braces
+
+    [1, 2, 3].map { |n|               # multi-line — should use do...end
+      n * 2
+    }
+
+    # good
+    [1, 2, 3].each { |n| puts n }
+
+    [1, 2, 3].map do |n|
+      n * 2
+    end
+    ```
+
+    The `braces_for_chaining` style allows braces on multi-line blocks when the result is chained.
+  </Accordion>
+</AccordionGroup>
+
+## Conditional style
+
+<AccordionGroup>
+  <Accordion title="Style/GuardClause">
+    Recommends the use of guard clauses (early returns) instead of wrapping the main logic in a conditional block.
+
+    ```ruby
+    # bad
+    def foo(x)
+      if x
+        do_something
+      end
+    end
+
+    # good
+    def foo(x)
+      return unless x
+
+      do_something
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Style/IfUnlessModifier">
+    Encourages the use of modifier `if` / `unless` for single-line conditionals when the body fits on one line.
+
+    ```ruby
+    # bad
+    if condition
+      do_something
+    end
+
+    # good
+    do_something if condition
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Hash style
+
+<AccordionGroup>
+  <Accordion title="Style/HashSyntax">
+    Enforces the use of Ruby 3.1 hash shorthand syntax (`{foo:}` instead of `{foo: foo}`) or vice versa, and controls whether to use the symbol key syntax (`key:`) vs hash rocket (`key =>`).
+
+    ```ruby
+    # bad (EnforcedStyle: ruby19)
+    { :foo => 1, :bar => 2 }
+
+    # good
+    { foo: 1, bar: 2 }
+
+    # bad (EnforcedShorthandSyntax: always, Ruby 3.1+)
+    { foo: foo, bar: bar }
+
+    # good
+    { foo:, bar: }
+    ```
+
+    ```yaml
+    Style/HashSyntax:
+      EnforcedStyle: ruby19       # ruby19, hash_rockets, no_mixed_keys, ruby19_no_mixed_keys
+      EnforcedShorthandSyntax: always  # always, never, either, either_consistent
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Method style
+
+<AccordionGroup>
+  <Accordion title="Style/MethodDefParentheses">
+    Enforces whether method definitions include parentheses around parameters.
+
+    ```ruby
+    # bad (EnforcedStyle: require_parentheses)
+    def foo x, y
+    end
+
+    # good
+    def foo(x, y)
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Style/SingleLineMethods">
+    Checks for methods written on a single line. Single-line methods are generally discouraged except for simple accessors.
+
+    ```ruby
+    # bad
+    def foo; bar; end
+
+    # good
+    def foo
+      bar
+    end
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Symbol style
+
+<AccordionGroup>
+  <Accordion title="Style/SymbolProc">
+    Recommends using the `&method(:name)` or symbol-to-proc (`&:method`) shorthand when a block only calls a single method with no arguments.
+
+    ```ruby
+    # bad
+    [1, 2, 3].map { |n| n.to_s }
+
+    # good
+    [1, 2, 3].map(&:to_s)
+    ```
+  </Accordion>
+
+  <Accordion title="Style/SymbolArray">
+    Enforces the use of `%i[]` for arrays of symbols when all elements are simple symbols.
+
+    ```ruby
+    # bad
+    [:foo, :bar, :baz]
+
+    # good
+    %i[foo bar baz]
+    ```
+
+    ```yaml
+    Style/SymbolArray:
+      EnforcedStyle: percent  # percent or brackets
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Common Style configurations
+
+```yaml
+Style/StringLiterals:
+  EnforcedStyle: single_quotes
+
+Style/FrozenStringLiteralComment:
+  EnforcedStyle: always
+
+Style/HashSyntax:
+  EnforcedStyle: ruby19
+
+Style/BlockDelimiters:
+  EnforcedStyle: line_count_based
+
+Style/SymbolArray:
+  EnforcedStyle: percent
+  MinSize: 2
+```
+
+## Related pages
+
+- [Cop settings](/configuration/cop-settings) — `EnforcedStyle`, `AllowedMethods`, and more
+- [Autocorrect](/usage/autocorrect) — automatically fix Style offenses
+- [Cops overview](/cops/overview) — all departments at a glance

@@ -1,0 +1,194 @@
+---
+title: "Layout cops"
+description: "Layout cops enforce consistent use of indentation, whitespace, and blank lines. They deal exclusively with formatting and never affect program behavior."
+---
+
+Layout cops inspect your code for consistent use of indentation, alignment, and whitespace. Changes made by Layout cops never affect program behavior — they are purely cosmetic.
+
+You can apply only Layout autocorrections using:
+
+```bash
+rubocop -x
+# or
+rubocop --fix-layout
+```
+
+The Layout department contains over 80 cops covering every aspect of Ruby source formatting.
+
+## Key cops
+
+<AccordionGroup>
+  <Accordion title="Layout/IndentationWidth">
+    Enforces consistent indentation of two spaces (the Ruby Style Guide default). The width is configurable.
+
+    ```ruby
+    # bad
+    def foo
+        bar
+    end
+
+    # good
+    def foo
+      bar
+    end
+    ```
+
+    ```yaml
+    Layout/IndentationWidth:
+      Width: 2
+    ```
+  </Accordion>
+
+  <Accordion title="Layout/LineLength">
+    Checks that lines do not exceed a maximum length. The default maximum is 120 characters. URLs and heredocs can be excluded.
+
+    ```ruby
+    # bad (line exceeds configured maximum)
+    result = some_object.some_very_long_method_name(argument_one, argument_two, argument_three)
+
+    # good
+    result = some_object.some_very_long_method_name(
+      argument_one, argument_two, argument_three
+    )
+    ```
+
+    To raise the limit to 120 characters:
+
+    ```yaml
+    Layout/LineLength:
+      Max: 120
+    ```
+
+    <Tip>
+      You can also allow long lines that contain a URL by setting `AllowedPatterns` or enabling `AllowHeredoc`, `AllowURI`, and `URISchemes`.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Layout/TrailingWhitespace">
+    Detects trailing whitespace at the end of lines. Trailing whitespace is invisible in most editors and causes noisy diffs.
+
+    ```ruby
+    # bad (there are spaces after the semicolons/newlines)
+    x = 1   
+    y = 2  
+
+    # good
+    x = 1
+    y = 2
+    ```
+  </Accordion>
+
+  <Accordion title="Layout/EmptyLines">
+    Checks for consecutive blank lines in code. By default, no more than one consecutive blank line is allowed.
+
+    ```ruby
+    # bad
+    def foo
+      bar
+
+
+      baz
+    end
+
+    # good
+    def foo
+      bar
+
+      baz
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Layout/SpaceInsideBlockBraces">
+    Enforces consistent spacing inside block braces `{ }`.
+
+    ```ruby
+    # bad
+    [1, 2, 3].each {|n| puts n}
+
+    # good
+    [1, 2, 3].each { |n| puts n }
+    ```
+
+    Configurable via `EnforcedStyle` (`space` or `no_space`) and `EnforcedStyleForEmptyBraces`.
+  </Accordion>
+
+  <Accordion title="Layout/SpaceAroundOperators">
+    Checks that operators are surrounded by a single space.
+
+    ```ruby
+    # bad
+    x=1
+    y +=1
+    a = x+y
+
+    # good
+    x = 1
+    y += 1
+    a = x + y
+    ```
+  </Accordion>
+
+  <Accordion title="Layout/HashAlignment">
+    Checks that the keys and values of a multi-line hash literal are aligned consistently.
+
+    ```ruby
+    # bad (EnforcedStyle: key)
+    hash = {
+      a:   1,
+      bbb: 2
+    }
+
+    # good
+    hash = {
+      a: 1,
+      bbb: 2
+    }
+    ```
+
+    Configurable via `EnforcedStyle` (`key`, `table`, or `separator`), `EnforcedColonStyle`, and `EnforcedHashRocketStyle`.
+  </Accordion>
+
+  <Accordion title="Layout/EndAlignment">
+    Checks whether the `end` keyword of a multi-line construct is aligned correctly.
+
+    ```ruby
+    # bad
+    variable = if condition
+                 foo
+               end
+
+    # good
+    variable = if condition
+                 foo
+               end
+
+    # good (EnforcedStyleAlignWith: variable)
+    variable = if condition
+      foo
+    end
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Common configuration
+
+```yaml
+Layout/LineLength:
+  Max: 120
+  AllowHeredoc: true
+  AllowURI: true
+
+Layout/IndentationWidth:
+  Width: 2
+
+Layout/SpaceInsideBlockBraces:
+  EnforcedStyle: space
+  EnforcedStyleForEmptyBraces: no_space
+```
+
+## Related pages
+
+- [Configuration overview](/configuration/overview) — how to set cop options in `.rubocop.yml`
+- [Autocorrect](/usage/autocorrect) — automatically fix Layout offenses
+- [Cops overview](/cops/overview) — all departments at a glance

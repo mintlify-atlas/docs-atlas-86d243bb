@@ -1,0 +1,200 @@
+---
+title: "Source Code Directives"
+description: "Control RuboCop behavior inline using special comments — disable, enable, todo, push, and pop directives."
+---
+
+RuboCop can be controlled within your source code using special inline comments. These directives let you disable or enable cops for specific sections of a file without changing your `.rubocop.yml` configuration.
+
+---
+
+## Disabling cops
+
+### Disable a range of lines
+
+Wrap the affected code between a `rubocop:disable` and a matching `rubocop:enable` comment:
+
+```ruby
+# rubocop:disable Layout/LineLength, Style/StringLiterals
+very_long_line_that_exceeds_the_limit = "and uses double quotes"
+another_long_line_here = "more double-quoted strings for demonstration"
+# rubocop:enable Layout/LineLength, Style/StringLiterals
+```
+
+### Disable an entire department
+
+Use the department name to disable all cops in that department at once:
+
+```ruby
+# rubocop:disable Metrics
+def complex_method_with_many_lines_and_branches
+  # ...
+end
+# rubocop:enable Metrics
+```
+
+You can mix individual cops and departments in the same directive:
+
+```ruby
+# rubocop:disable Metrics, Layout/LineLength
+# rubocop:enable Metrics, Layout/LineLength
+```
+
+### Disable all cops
+
+```ruby
+# rubocop:disable all
+some_gnarly_legacy_code_that_violates_everything
+# rubocop:enable all
+```
+
+### Disable a single line
+
+Add an end-of-line comment to suppress a cop on that line only:
+
+```ruby
+for x in (0..19) # rubocop:disable Style/For
+```
+
+### Disable a cop that inspects comments
+
+Use an "inner comment" on the comment line itself:
+
+```ruby
+# coding: utf-8 # rubocop:disable Style/Encoding
+```
+
+### Add an explanation to a directive
+
+Append a `--` followed by your explanation. This helps reviewers understand why a directive was added:
+
+```ruby
+# rubocop:disable Layout/LineLength -- URL must stay on one line for the link checker
+```
+
+<Note>
+  The syntax of directives can be validated with the `Lint/CopDirectiveSyntax` cop.
+</Note>
+
+---
+
+## The `rubocop:todo` alias
+
+Use `rubocop:todo` instead of `rubocop:disable` to signal that a suppression is temporary and should be revisited later, rather than intentionally permanent:
+
+```ruby
+# rubocop:todo Layout/LineLength, Style/StringLiterals
+very_long_line = "to be cleaned up soon"
+# rubocop:enable Layout/LineLength, Style/StringLiterals
+```
+
+Running `rubocop --autocorrect --disable-uncorrectable` automatically inserts `rubocop:todo` comments for any offenses that cannot be corrected automatically.
+
+---
+
+## Temporarily enabling cops
+
+You can also use `rubocop:enable` at the top of a section to enforce a cop that is globally disabled in your configuration:
+
+```ruby
+# rubocop:enable Style/AsciiComments
+# We need comments to remain ASCII-only for compatibility with lib/post_processor.rb
+
+class Restaurant
+  # This comment must be ASCII-only because of the rubocop:enable directive above
+  def menu
+    dishes.map(&:humanize)
+  end
+end
+
+# rubocop:disable Style/AsciiComments
+```
+
+<Note>
+  If a file is excluded via configuration (e.g., in `.rubocop.yml` or `.rubocop_todo.yml`),
+  `rubocop:enable` directives inside that file have no effect. Configuration exclusions
+  take precedence over inline opt-in directives.
+</Note>
+
+---
+
+## Push and pop directives
+
+`rubocop:push` and `rubocop:pop` let you temporarily change cop settings for a section of code and then automatically restore the previous state.
+
+### Basic usage
+
+`push` saves the current state of all cop settings; `pop` restores them:
+
+```ruby
+def process_data(input)
+  result = input.upcase
+  # rubocop:push
+  # rubocop:disable Style/GuardClause
+  if result.present?
+    return result.strip
+  end
+  # rubocop:pop
+  # Style/GuardClause is automatically re-enabled here
+  nil
+end
+```
+
+### Inline push arguments
+
+Combine `push` with enable/disable operations in a single line. Use `-` to disable and `+` to enable a cop:
+
+```ruby
+def process_data(input)
+  result = input.upcase
+  # rubocop:push -Style/GuardClause
+  if result.present?
+    return result.strip
+  end
+  # rubocop:pop
+  nil
+end
+```
+
+Multiple cops with different operations:
+
+```ruby
+# rubocop:disable Style/For
+for x in [1, 2, 3]
+  puts x
+end
+# rubocop:push +Style/For -Style/GuardClause
+for y in [4, 5, 6]  # Style/For is re-enabled in this block
+  if y > 0
+    return y        # Style/GuardClause is disabled here
+  end
+end
+# rubocop:pop
+# Back to original state: Style/For disabled, Style/GuardClause enabled
+```
+
+### Nested push/pop
+
+Push/pop directives can be nested for complex scenarios:
+
+```ruby
+# rubocop:disable Metrics/MethodLength
+def complex_method
+  step1
+  # rubocop:push
+  # rubocop:enable Metrics/MethodLength
+  # rubocop:disable Style/GuardClause
+  def helper_method
+    # rubocop:push
+    # rubocop:enable Style/GuardClause
+    if condition
+      return value
+    end
+    # rubocop:pop
+    other_code
+  end
+  # rubocop:pop
+  step2
+end
+```
+
+Each `pop` restores the state to what it was at the corresponding `push`.

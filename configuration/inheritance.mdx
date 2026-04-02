@@ -1,0 +1,189 @@
+---
+title: "Configuration Inheritance"
+description: "Share and extend RuboCop configuration using inherit_from, inherit_gem, and inherit_mode. Inherit from local files, remote URLs, or gems, and control array merging behavior."
+keywords: ["rubocop", "inherit_from", "inherit_gem", "inherit_mode", "configuration inheritance", "shared config"]
+---
+
+All RuboCop configuration inherits from [RuboCop's built-in `default.yml`](https://github.com/rubocop/rubocop/blob/master/config/default.yml). Your `.rubocop.yml` only needs to specify settings that differ from those defaults.
+
+RuboCop also supports user-defined inheritance, allowing you to share configuration across files, teams, or projects.
+
+Settings in a child file override those in the parent, with some nuances around hashes and arrays.
+
+## Inheritance of hashes vs. other types
+
+Configuration parameters that are **hashes** (e.g., `PreferredMethods` in `Style/CollectionMethods`) are **merged** with the parent's value. Any key-value pairs in the child override the same keys in the parent. To cancel a parent key, set its value to `~` (YAML's `nil`):
+
+```yaml
+Style/CollectionMethods:
+  Enabled: true
+  PreferredMethods:
+    # No preference for collect; keep all other defaults.
+    collect: ~
+```
+
+Configuration parameters that are **arrays** (e.g., `AllCops`/`Include`, `AllCops`/`Exclude`) are **overridden** by the child setting. Arrays work this way because merging would make it impossible to remove elements in child files.
+
+To merge arrays instead of replacing them, use `inherit_mode`. See [Merging arrays using inherit_mode](#merging-arrays-using-inherit_mode) below.
+
+## inherit_from: local files
+
+Use `inherit_from` to include configuration from one or more local files. Paths can be absolute or relative to the file containing the directive. Settings in the current file override any inherited settings.
+
+```yaml
+inherit_from: ../.rubocop.yml
+```
+
+To inherit from multiple files, list them in order. The first file has the lowest precedence; the last has the highest:
+
+```yaml
+inherit_from:
+  - ../.rubocop.yml
+  - ../conf/.rubocop.yml
+```
+
+`inherit_from` also accepts glob patterns:
+
+```yaml
+inherit_from:
+  - packages/*/.rubocop_todo.yml
+```
+
+This is useful in monorepos where each package manages its own `.rubocop_todo.yml`.
+
+## inherit_from: remote URLs
+
+`inherit_from` can reference a full URL to a remote configuration file. This lets you store shared configuration on an HTTP server and use it across many projects:
+
+```yaml
+inherit_from:
+  - http://www.example.com/rubocop.yml
+```
+
+You can mix remote and local files in the same directive. The same precedence rules apply:
+
+```yaml
+inherit_from:
+  - http://www.example.com/rubocop.yml
+  - ../.rubocop.yml
+```
+
+Remote config files are cached locally and updated only when:
+- The local cache file does not exist
+- The cache is older than 24 hours
+- The remote copy has a newer modification time
+
+To access a private GitHub repository, you can use a personal access token:
+
+```yaml
+inherit_from:
+  - http://<personal_access_token>@raw.githubusercontent.com/example/rubocop.yml
+```
+
+Or use basic auth for other hosts:
+
+```yaml
+inherit_from:
+  - http://<user_name>:<password>@raw.githubusercontent.com/example/rubocop.yml
+```
+
+## inherit_gem
+
+Use `inherit_gem` to inherit configuration from an installed gem. This is the standard way to distribute shared RuboCop configuration across multiple projects via a dependency.
+
+```yaml
+inherit_gem:
+  my-shared-gem: .rubocop.yml
+  cucumber: conf/rubocop.yml
+```
+
+You can inherit multiple files from a single gem:
+
+```yaml
+inherit_gem:
+  my-shared-gem:
+    - default.yml
+    - strict.yml
+```
+
+Gem-inherited configuration has the **lowest** precedence. The load order is:
+
+1. `inherit_gem` configs (lowest)
+2. `inherit_from` files
+3. Settings in the current config file (highest)
+
+<Note>
+If the shared gem is declared in a Bundler `Gemfile`, you must invoke RuboCop via Bundler so it can locate the gem's installation path:
+
+```bash
+bundle exec rubocop
+```
+</Note>
+
+## Merging arrays using inherit_mode
+
+By default, array values in child configs replace the parent's arrays. Use `inherit_mode` to merge arrays instead.
+
+This applies to both explicit inheritance (`inherit_from`) and implicit inheritance from `default.yml`.
+
+```yaml
+# .rubocop.yml
+inherit_from:
+  - shared.yml
+
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  Exclude:
+    - 'generated/**/*.rb'
+
+Style/For:
+  Exclude:
+    - bar.rb
+```
+
+```yaml
+# shared.yml
+Style/For:
+  Exclude:
+    - foo.rb
+```
+
+With `inherit_mode: merge: [Exclude]`, the `Exclude` list for `Style/For` becomes `['foo.rb', 'bar.rb']` rather than just `['bar.rb']`. Similarly, `AllCops`/`Exclude` includes the defaults from `default.yml` plus `generated/**/*.rb`.
+
+### Overriding inherit_mode per cop
+
+You can override the global `inherit_mode` on a per-cop basis:
+
+```yaml
+inherit_from:
+  - shared.yml
+
+inherit_mode:
+  merge:
+    - Exclude
+
+Style/For:
+  inherit_mode:
+    override:
+      - Exclude
+  Exclude:
+    - bar.rb
+```
+
+In this example, `Style/For`'s `Exclude` uses only `bar.rb`, not the merged list from `shared.yml`.
+
+## Override behavior summary
+
+When the same setting appears in multiple places, the following precedence applies (highest to lowest):
+
+1. Current config file
+2. `inherit_from` files (later entries win over earlier ones)
+3. `inherit_gem` files
+4. RuboCop's `default.yml`
+
+<Tip>
+When sharing configuration across projects, put common rules in a gem and use `inherit_gem`. For project-specific overrides within a monorepo, use `inherit_from` with relative paths.
+</Tip>

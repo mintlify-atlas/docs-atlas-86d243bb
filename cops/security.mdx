@@ -1,0 +1,128 @@
+---
+title: "Security cops"
+description: "Security cops check for method calls and constructs associated with known security vulnerabilities, such as eval, YAML.load, and Marshal.load."
+---
+
+Security cops check for method calls and constructs associated with potential security issues. These include dynamic code evaluation, deserialization of arbitrary objects, and file or process opening with untrusted input.
+
+<Note>
+  Security cops flag patterns that are commonly associated with vulnerabilities, but they are guidelines rather than guarantees. Whether a specific call is actually dangerous depends on the context and the trustworthiness of the input. Always review findings carefully before dismissing them.
+</Note>
+
+## Key cops
+
+<AccordionGroup>
+  <Accordion title="Security/Eval">
+    Checks for uses of `Kernel#eval` and `Binding#eval` with dynamic (non-literal) string arguments. Evaluating arbitrary strings can enable code injection attacks.
+
+    ```ruby
+    # bad — user-controlled input can execute arbitrary code
+    eval(something)
+    binding.eval(something)
+    Kernel.eval(user_input)
+
+    # good — use safer alternatives
+    obj.public_send(method_name)
+    obj.send(method_name, *args)
+
+    # ok — literal strings are not flagged
+    eval("1 + 1")
+    ```
+  </Accordion>
+
+  <Accordion title="Security/JSONLoad">
+    Checks for uses of `JSON.load` and `JSON.restore`, which can deserialize arbitrary Ruby objects from untrusted input. Prefer `JSON.parse` unless you have a specific reason to use `JSON.load`.
+
+    ```ruby
+    # bad
+    JSON.load(user_supplied_string)
+    JSON.restore(user_supplied_string)
+
+    # good
+    JSON.parse(user_supplied_string)
+
+    # ok — explicit opt-in to the create_additions behavior
+    JSON.load(data, create_additions: true)
+    JSON.load(data, create_additions: false)
+    ```
+
+    <Note>
+      Starting with the `json` gem 2.8.0, `JSON.load` without an explicit `create_additions` keyword emits a deprecation warning. Version 3.0 will be secure by default.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Security/MarshalLoad">
+    Checks for uses of `Marshal.load` and `Marshal.restore`. Deserializing data from an untrusted source with `Marshal` can lead to remote code execution.
+
+    ```ruby
+    # bad
+    Marshal.load(user_data)
+    Marshal.restore(user_data)
+
+    # good — only serialize/deserialize data you control
+    Marshal.dump(obj)
+
+    # okish — deep copy pattern using trusted data
+    Marshal.load(Marshal.dump(obj))
+    ```
+  </Accordion>
+
+  <Accordion title="Security/Open">
+    Checks for uses of `Kernel#open` and `URI.open` with dynamic data. These methods can invoke subprocesses when the argument starts with a pipe character (`|`), which can lead to command injection.
+
+    ```ruby
+    # bad — variable input may start with `|`
+    open(something)
+    open("| #{something}")
+    URI.open(something)
+
+    # good — use more explicit methods
+    File.open(something)
+    IO.popen(something)
+    URI.parse(something).open
+
+    # ok — literal strings are not flagged
+    open("foo.txt")
+    URI.open("https://example.com")
+    ```
+  </Accordion>
+
+  <Accordion title="Security/YAMLLoad">
+    Checks for uses of `YAML.load` with data that may be untrusted. On Ruby versions before 3.1 (Psych 3), `YAML.load` can deserialize arbitrary Ruby objects. Use `YAML.safe_load` instead.
+
+    ```ruby
+    # bad (Ruby <= 3.0 with Psych 3)
+    YAML.load("--- !ruby/object:Foo {}")
+
+    # good
+    YAML.safe_load(data, permitted_classes: [Foo])  # Ruby 3.0-
+    YAML.load(data, permitted_classes: [Foo])        # Ruby 3.1+ (Psych 4, safe by default)
+    ```
+
+    <Note>
+      Ruby 3.1+ (Psych 4) uses `Psych.load` as `Psych.safe_load` by default. This cop requires Ruby version `<= 3.0`.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Security/CompoundHash">
+    Checks for implementations of the `hash` method that manually combine values using custom logic (e.g., XOR) instead of delegating to `Array#hash`. Poorly implemented hash functions can introduce collisions, which may be exploited in denial-of-service attacks.
+
+    ```ruby
+    # bad — custom XOR combination is error-prone
+    def hash
+      @foo ^ @bar
+    end
+
+    # good — delegate to Array#hash for a correct, safe implementation
+    def hash
+      [@foo, @bar].hash
+    end
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+- [Configuration overview](/configuration/overview) — how to configure cops in `.rubocop.yml`
+- [Source code directives](/usage/source-code-directives) — disabling cops inline with comments
+- [Cops overview](/cops/overview) — all departments at a glance

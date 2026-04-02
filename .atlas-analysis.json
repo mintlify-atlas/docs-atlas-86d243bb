@@ -1,0 +1,110 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "RuboCop",
+  "projectDescription": "A Ruby static code analyzer and formatter that enforces community style guides and automatically corrects offenses.",
+  "theme": "palm",
+  "primaryColor": "#840f14",
+  "lightColor": "#060404",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Usage",
+            "pages": [
+              "usage/cli-reference",
+              "usage/autocorrect",
+              "usage/source-code-directives",
+              "usage/server-mode",
+              "usage/lsp",
+              "usage/mcp"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overview",
+              "configuration/cop-settings",
+              "configuration/include-exclude",
+              "configuration/inheritance",
+              "configuration/auto-gen-config"
+            ]
+          },
+          {
+            "group": "Cops",
+            "pages": [
+              "cops/overview",
+              "cops/layout",
+              "cops/lint",
+              "cops/metrics",
+              "cops/naming",
+              "cops/security",
+              "cops/style",
+              "cops/bundler-gemspec"
+            ]
+          },
+          {
+            "group": "Extending RuboCop",
+            "pages": [
+              "extensions/plugins",
+              "extensions/custom-cops",
+              "extensions/formatters"
+            ]
+          },
+          {
+            "group": "About",
+            "pages": [
+              "about/compatibility",
+              "about/versioning",
+              "about/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Static code analysis based on the community Ruby Style Guide",
+    "Automatic code correction (autocorrect) for many detected offenses",
+    "Built-in Language Server Protocol (LSP) support for editor integration",
+    "Model Context Protocol (MCP) support for AI-powered development",
+    "Highly configurable via .rubocop.yml with department and cop-level settings",
+    "Plugin system for extending with additional cops (rubocop-rails, rubocop-rspec, etc.)",
+    "Multiple output formatters including JSON, JUnit, GitHub Actions, HTML, and Markdown",
+    "Server mode for faster repeated runs",
+    "Parallel processing support for large codebases",
+    "Auto-generation of .rubocop_todo.yml for gradual adoption"
+  ],
+  "publicApiSurface": [
+    "rubocop (CLI command)",
+    "rubocop --autocorrect / -a",
+    "rubocop --autocorrect-all / -A",
+    "rubocop --fix-layout / -x",
+    "rubocop --lint / -l",
+    "rubocop --format FORMATTER / -f",
+    "rubocop --only COP1,COP2",
+    "rubocop --except COP1,COP2",
+    "rubocop --lsp (Language Server Protocol mode)",
+    "rubocop --mcp (Model Context Protocol mode)",
+    "rubocop --server / --start-server / --stop-server",
+    "rubocop --auto-gen-config",
+    "rubocop --parallel / -P",
+    "rubocop --stdin FILE",
+    "RuboCop::Cop::Base (base class for custom cops)",
+    "RuboCop::Cop::AutoCorrector (mixin for autocorrecting cops)",
+    "RuboCop::RakeTask (Rake integration)",
+    ".rubocop.yml (configuration file)",
+    "AllCops configuration section",
+    "Plugin system via lint_roller"
+  ]
+}

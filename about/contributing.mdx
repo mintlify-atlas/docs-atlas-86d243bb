@@ -1,0 +1,124 @@
+---
+title: "Contributing"
+description: "How to report bugs, suggest features, and contribute code or documentation to RuboCop."
+---
+
+RuboCop is an open-source project and contributions are welcome. The source code is hosted at [github.com/rubocop/rubocop](https://github.com/rubocop/rubocop).
+
+## Reporting issues
+
+Use the [GitHub issue tracker](https://github.com/rubocop/rubocop/issues) to report bugs or suggest features. Before opening an issue:
+
+- Check that the issue has not already been reported.
+- Check that the issue has not already been fixed on `master`.
+
+When filing a bug report, include:
+
+- A clear, descriptive title.
+- The output of `rubocop -V`:
+
+```bash
+rubocop -V
+# 1.86.0 (using Parser 3.3.7.2, rubocop-ast 1.49.0, analyzing as Ruby 3.4, running on ruby 3.4.8) [x86_64-linux]
+```
+
+- Any relevant code that reproduces the problem.
+
+<Note>
+  Do not use the issue tracker for support questions such as "how do I configure RuboCop to do X?". Use the [GitHub Discussions board](https://github.com/rubocop/rubocop/discussions) or the [Discord server](https://discord.gg/wJjWvGRDmm) instead.
+</Note>
+
+## Contributing code
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    Fork the repository on GitHub, then clone your fork locally:
+    ```bash
+    git clone https://github.com/your-username/rubocop.git
+    cd rubocop
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    bundle install
+    ```
+  </Step>
+  <Step title="Create a feature branch">
+    Use a descriptive branch name that references the issue number if one exists:
+    ```bash
+    git checkout -b fix-1234-short-description
+    ```
+  </Step>
+  <Step title="Write tests first">
+    Add specs before implementing your change. RuboCop uses RSpec. Tests live under `spec/rubocop/cop/<department>/` for cop changes.
+  </Step>
+  <Step title="Implement the change">
+    Make your changes following the project's coding conventions. See [Writing Custom Cops](/extensions/custom-cops) for guidance on implementing cops.
+  </Step>
+  <Step title="Run the full CI suite">
+    Always run the full suite before submitting:
+    ```bash
+    bundle exec rake
+    ```
+    This runs codespell, documentation syntax checks, specs with both parser backends, and RuboCop's self-lint.
+
+    You can also run individual tasks:
+    ```bash
+    bundle exec rake spec                  # Specs with the Parser gem
+    bundle exec rake prism_spec            # Specs with the Prism parser
+    bundle exec rake internal_investigation  # RuboCop linting itself
+    ```
+  </Step>
+  <Step title="Add a changelog entry">
+    Every user-visible change requires a changelog entry:
+    ```bash
+    bundle exec rake changelog:new     # New feature
+    bundle exec rake changelog:fix     # Bug fix
+    bundle exec rake changelog:change  # Changed behavior
+    ```
+    Each entry is a Markdown file under `changelog/`. The format is a single line:
+    ```
+    * [#123](https://github.com/rubocop/rubocop/issues/123): Description. ([@username][])
+    ```
+  </Step>
+  <Step title="Submit a pull request">
+    Push your branch and open a pull request on GitHub. The pull request should address a single subject with a clear title and description.
+
+    If your change fixes a GitHub issue, prefix your commit message with `[Fix #N]`:
+    ```
+    [Fix #1234] Correct false positive in Style/StringLiterals
+    ```
+  </Step>
+</Steps>
+
+## Commit message conventions
+
+- Prefix commits that fix a specific GitHub issue with `[Fix #N]`.
+- Squash related commits before submitting.
+- Write commit messages in the imperative: "Fix bug" not "Fixed bug".
+
+## Pull request checklist
+
+Before submitting, confirm that you have:
+
+- Added or updated specs covering your change.
+- Run `bundle exec rake` and confirmed it passes.
+- Added a changelog entry using a `bundle exec rake changelog:*` task.
+- Kept the pull request focused on a single change.
+
+<Warning>
+  Do not modify the `Rakefile`, version files, or `CHANGELOG.md` directly. Changelog entries are merged automatically at release time from files under `changelog/`.
+</Warning>
+
+## Contributing documentation
+
+Good documentation is as important as good code. The docs source lives in the `docs/` directory of the repository. To improve a cop description, edit the corresponding cop source file — the YARD `@example` blocks and class comment are used to generate the cop's documentation page.
+
+## Community
+
+- [GitHub Discussions](https://github.com/rubocop/rubocop/discussions) — questions, ideas, and general discussion.
+- [Discord](https://discord.gg/wJjWvGRDmm) — real-time chat with maintainers and contributors.
+
+## Funding
+
+RuboCop is free software, but the project benefits from financial support. If your company relies on RuboCop, consider suggesting a sponsorship via [Open Collective](https://opencollective.com/rubocop) or [GitHub Sponsors](https://github.com/sponsors/bbatsov).

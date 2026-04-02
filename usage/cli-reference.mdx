@@ -1,0 +1,488 @@
+---
+title: "CLI Reference"
+description: "Full reference for the rubocop command-line interface — every flag, exit code, and option group."
+---
+
+Full reference for the `rubocop` command-line interface. For a hands-on introduction, see the [Quickstart](/quickstart).
+
+## Usage
+
+```bash
+rubocop [options] [file1, file2, ...]
+```
+
+Options are loaded from three sources, merged in this order of precedence (highest to lowest):
+
+1. Explicit command-line flags
+2. `RUBOCOP_OPTS` environment variable
+3. `.rubocop` file in the project root
+
+To inspect multiple cops in one flag, separate names with commas and no spaces:
+
+```bash
+rubocop --only Rails/Blank,Layout/HeredocIndentation,Naming/FileName
+```
+
+---
+
+## Basic options
+
+<AccordionGroup>
+  <Accordion title="-l / --lint">
+    Run only lint cops (the `Lint` department).
+
+    ```bash
+    rubocop --lint
+    ```
+  </Accordion>
+
+  <Accordion title="-x / --fix-layout">
+    Run only layout (formatting) cops and apply autocorrections. Never changes logic.
+
+    ```bash
+    rubocop --fix-layout
+    ```
+  </Accordion>
+
+  <Accordion title="--safe">
+    Run only cops marked `Safe: true`.
+
+    ```bash
+    rubocop --safe
+    ```
+  </Accordion>
+
+  <Accordion title="--only [COP1,COP2,...]">
+    Run only the specified cop(s) or department(s).
+
+    ```bash
+    rubocop --only Style/FrozenStringLiteralComment,Layout
+    ```
+  </Accordion>
+
+  <Accordion title="--except [COP1,COP2,...]">
+    Run all enabled cops except the specified cop(s) or department(s).
+
+    ```bash
+    rubocop --except Metrics,Style/Documentation
+    ```
+  </Accordion>
+
+  <Accordion title="--only-guide-cops">
+    Run only cops that link to a style guide.
+  </Accordion>
+
+  <Accordion title="-F / --fail-fast">
+    Inspect files in order of modification time and stop after the first file containing offenses.
+
+    ```bash
+    rubocop --fail-fast
+    ```
+  </Accordion>
+
+  <Accordion title="-P / --[no-]parallel">
+    Use all available CPUs for parallel inspection. Enabled by default.
+
+    ```bash
+    # Limit to two CPU cores
+    PARALLEL_PROCESSOR_COUNT=2 rubocop
+
+    # Disable parallel processing
+    rubocop --no-parallel
+    ```
+  </Accordion>
+
+  <Accordion title="-s / --stdin FILE">
+    Read source from STDIN, using `FILE` as the path for offense messages and cop selection.
+    Useful for editor shell-out integrations.
+
+    ```bash
+    cat app/models/user.rb | rubocop --stdin app/models/user.rb
+    ```
+
+    <Note>
+      Exactly one path argument is required. RuboCop uses it for `Include`/`Exclude` matching
+      and cops like `Naming/FileName`.
+    </Note>
+  </Accordion>
+
+  <Accordion title="--editor-mode">
+    Optimise real-time feedback in editors that shell out to RuboCop directly (rather than using
+    `--lsp`). Adjusts behaviors for an editing experience similar to the LSP mode.
+
+    ```bash
+    rubocop --editor-mode --stdin app/models/user.rb
+    ```
+  </Accordion>
+
+  <Accordion title="--disable-pending-cops">
+    Run without cops that are pending (not yet enabled by default).
+  </Accordion>
+
+  <Accordion title="--enable-pending-cops">
+    Run with all pending cops enabled.
+  </Accordion>
+
+  <Accordion title="--ignore-disable-comments">
+    Report offenses even when suppressed by `# rubocop:disable` or `# rubocop:todo` directives.
+  </Accordion>
+
+  <Accordion title="--force-exclusion">
+    Exclude files listed under `Exclude` in configuration even when they are passed explicitly as
+    CLI arguments.
+  </Accordion>
+
+  <Accordion title="--only-recognized-file-types">
+    Inspect CLI-provided files only when they match `AllCops/Include` patterns.
+  </Accordion>
+
+  <Accordion title="--ignore-parent-exclusion">
+    Ignore `AllCops/Exclude` settings inherited from parent-directory `.rubocop.yml` files.
+  </Accordion>
+
+  <Accordion title="--ignore-unrecognized-cops">
+    Suppress errors for unrecognized cop or department names in configuration files.
+  </Accordion>
+
+  <Accordion title="--force-default-config">
+    Use RuboCop's built-in default configuration, ignoring any local `.rubocop.yml` files.
+  </Accordion>
+
+  <Accordion title="--fail-level SEVERITY">
+    Set the minimum severity that causes a non-zero exit. Accepts a full name or its initial:
+
+    | Code | Severity |
+    |------|----------|
+    | `A`  | autocorrect |
+    | `I`  | info |
+    | `R`  | refactor |
+    | `C`  | convention |
+    | `W`  | warning |
+    | `E`  | error |
+    | `F`  | fatal |
+
+    ```bash
+    rubocop --fail-level W
+    ```
+  </Accordion>
+
+  <Accordion title="--raise-cop-error">
+    Raise cop-related exceptions with full cause and location instead of failing silently.
+    Useful when developing or debugging cops.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Output options
+
+<AccordionGroup>
+  <Accordion title="-f / --format FORMATTER">
+    Choose an output formatter. Can be specified multiple times to enable multiple formatters
+    simultaneously.
+
+    Built-in formatters: `progress` (default), `simple`, `clang`, `fuubar`, `quiet`,
+    `json`, `junit`, `markdown`, `html`, `tap`, `emacs`, `files`, `offense_count`, `worst`,
+    `github`, `auto-gen-config`.
+
+    ```bash
+    rubocop --format json
+    rubocop --format progress --format json --out report.json
+    ```
+
+    See [Formatters](/extensions/formatters) for details on each formatter and custom formatters.
+  </Accordion>
+
+  <Accordion title="-D / --[no-]display-cop-names">
+    Show cop names in offense messages. Enabled by default.
+
+    ```bash
+    rubocop --no-display-cop-names
+    ```
+  </Accordion>
+
+  <Accordion title="-E / --extra-details">
+    Display additional details in offense messages where available.
+  </Accordion>
+
+  <Accordion title="-S / --display-style-guide">
+    Append the style guide URL to each offense message.
+
+    ```bash
+    rubocop --display-style-guide
+    ```
+  </Accordion>
+
+  <Accordion title="-o / --out FILE">
+    Write output to a file instead of STDOUT. When used after `--format`, applies to that
+    formatter only.
+
+    ```bash
+    rubocop --format json --out rubocop-report.json
+    ```
+  </Accordion>
+
+  <Accordion title="--stderr">
+    Write all output to STDERR except for the autocorrected source. Especially useful when
+    combined with `--autocorrect` and `--stdin`.
+  </Accordion>
+
+  <Accordion title="--display-time">
+    Print elapsed time in seconds at the end of the run.
+  </Accordion>
+
+  <Accordion title="--display-only-failed">
+    Show only offense messages; omit passing cops. Only valid with `--format junit`.
+  </Accordion>
+
+  <Accordion title="--display-only-fail-level-offenses">
+    Only output offense messages at or above the `--fail-level` threshold.
+  </Accordion>
+
+  <Accordion title="--display-only-correctable">
+    Only output offense messages for correctable offenses.
+  </Accordion>
+
+  <Accordion title="--display-only-safe-correctable">
+    Only output offense messages for safe-correctable offenses (use together with
+    `--display-only-correctable`).
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Autocorrection
+
+See the [Autocorrect](/usage/autocorrect) page for full details.
+
+<AccordionGroup>
+  <Accordion title="-a / --autocorrect">
+    Apply safe autocorrections only — corrections that are guaranteed not to change code semantics.
+
+    ```bash
+    rubocop --autocorrect
+    ```
+  </Accordion>
+
+  <Accordion title="-A / --autocorrect-all">
+    Apply all autocorrections, including unsafe ones that may alter behavior.
+
+    ```bash
+    rubocop --autocorrect-all
+    ```
+
+    <Warning>
+      Always review the diff and run your test suite after using `-A`.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="--disable-uncorrectable">
+    Used together with `--autocorrect`. Adds `# rubocop:todo` comments for offenses that cannot
+    be corrected automatically.
+
+    ```bash
+    rubocop --autocorrect --disable-uncorrectable
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Config generation
+
+<AccordionGroup>
+  <Accordion title="--auto-gen-config">
+    Generate `.rubocop_todo.yml` — a configuration file that disables all currently-failing cops,
+    acting as a TODO list for gradual adoption.
+
+    ```bash
+    rubocop --auto-gen-config
+    ```
+
+    See [Auto-generated config](/configuration/auto-gen-config) for full details.
+  </Accordion>
+
+  <Accordion title="--regenerate-todo">
+    Regenerate `.rubocop_todo.yml` using the same options as the previous `--auto-gen-config`
+    run. If no todo file exists, acts like `--auto-gen-config`.
+
+    ```bash
+    rubocop --regenerate-todo
+    ```
+  </Accordion>
+
+  <Accordion title="--exclude-limit COUNT">
+    Maximum number of files that can be listed individually in `Exclude` parameters before the
+    cop is disabled entirely. Default is `15`.
+
+    ```bash
+    rubocop --auto-gen-config --exclude-limit 30
+    ```
+  </Accordion>
+
+  <Accordion title="--no-exclude-limit">
+    Remove the limit on how many files can be listed in `Exclude` parameters.
+  </Accordion>
+
+  <Accordion title="--[no-]offense-counts">
+    Include offense counts as comments in the generated config. Default is `true`.
+  </Accordion>
+
+  <Accordion title="--[no-]auto-gen-timestamp">
+    Include the generation date/time in the generated config. Default is `true`.
+  </Accordion>
+
+  <Accordion title="--[no-]auto-gen-enforced-style">
+    Add an `EnforcedStyle` setting instead of per-file exclusions when all files use the same
+    style for a cop with `EnforcedStyle`. Default is `true`.
+  </Accordion>
+
+  <Accordion title="--[no-]auto-gen-only-exclude">
+    Generate only `Exclude` parameters (not `Max`) during `--auto-gen-config`, unless the
+    number of offending files exceeds `--exclude-limit`. Default is `false`.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Caching
+
+<AccordionGroup>
+  <Accordion title="-C / --cache FLAG">
+    Enable (`true`) or disable (`false`) result caching. The default is determined by the
+    `AllCops: UseCache` configuration parameter.
+
+    ```bash
+    rubocop --cache true
+    ```
+  </Accordion>
+
+  <Accordion title="--cache-root DIR">
+    Override the cache root directory. Takes precedence over `AllCops: CacheRootDirectory`
+    and the `$RUBOCOP_CACHE_ROOT` environment variable.
+
+    ```bash
+    rubocop --cache-root /tmp/rubocop-cache
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Server, LSP, and MCP
+
+| Flag | Description |
+|------|-------------|
+| `--server` | Start server if not running, then run inspection via server. See [Server Mode](/usage/server-mode). |
+| `--no-server` | Stop the server if running and run inspection without it. |
+| `--start-server` | Start the server process only. |
+| `--stop-server` | Stop the server process. |
+| `--restart-server` | Restart the server process. |
+| `--server-status` | Show server status. |
+| `--no-detach` | Run the server in the foreground (useful in Docker). |
+| `--lsp` | Start the built-in Language Server Protocol server on STDIN. See [LSP](/usage/lsp). |
+| `--mcp` | Start the Model Context Protocol server over stdio. See [MCP](/usage/mcp). |
+
+---
+
+## Additional modes
+
+<AccordionGroup>
+  <Accordion title="-L / --list-target-files">
+    Print all files RuboCop would inspect, then exit.
+
+    ```bash
+    rubocop --list-target-files
+    ```
+  </Accordion>
+
+  <Accordion title="--show-cops [COP1,COP2,...]">
+    Display cop configurations for the current directory. Lists all cops when no argument is
+    given. Supports `*` as a wildcard.
+
+    ```bash
+    rubocop --show-cops Style/StringLiterals
+    rubocop --show-cops "Style/*"
+    ```
+  </Accordion>
+
+  <Accordion title="--show-docs-url [COP1,COP2,...]">
+    Display documentation URLs for the given cops, or the base docs URL when no cops are given.
+
+    ```bash
+    rubocop --show-docs-url Style/FrozenStringLiteralComment
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## General options
+
+<AccordionGroup>
+  <Accordion title="--init">
+    Generate a `.rubocop.yml` configuration file in the current directory.
+
+    ```bash
+    rubocop --init
+    ```
+  </Accordion>
+
+  <Accordion title="-c / --config FILE">
+    Use the specified configuration file instead of the default `.rubocop.yml`.
+
+    ```bash
+    rubocop --config .rubocop.custom.yml
+    ```
+  </Accordion>
+
+  <Accordion title="-d / --debug">
+    Print extra debug information during the run.
+  </Accordion>
+
+  <Accordion title="--plugin FILE">
+    Load a RuboCop plugin. See [Plugins](/extensions/plugins).
+
+    ```bash
+    rubocop --plugin rubocop-rails
+    ```
+  </Accordion>
+
+  <Accordion title="-r / --require FILE">
+    Require a Ruby file before running. Legacy mechanism for loading extensions.
+  </Accordion>
+
+  <Accordion title="--[no-]color">
+    Force color output on or off, regardless of terminal detection.
+  </Accordion>
+
+  <Accordion title="-v / --version">
+    Print the RuboCop version and exit.
+  </Accordion>
+
+  <Accordion title="-V / --verbose-version">
+    Print the RuboCop version along with Parser and Ruby versions.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | No offenses found, or all offenses are below `--fail-level`. Autocorrected offenses do not trigger failure by default. |
+| `1` | One or more offenses at or above `--fail-level`. |
+| `2` | Abnormal termination: invalid configuration, invalid CLI options, or internal error. |
+
+---
+
+## Parallel processing
+
+RuboCop enables `--parallel` by default, using all available CPUs (`Etc.nprocessors`). If parallel processing consumes too many resources, limit the process count:
+
+```bash
+PARALLEL_PROCESSOR_COUNT=2 bundle exec rubocop
+```
+
+`--parallel` is automatically disabled when combined with `--auto-gen-config`, `--fail-fast`, `--profile`, `--memory`, or `--cache false`.

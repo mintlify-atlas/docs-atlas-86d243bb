@@ -1,0 +1,143 @@
+---
+title: "Naming cops"
+description: "Naming cops check for naming issues in your code, including method names, variable names, constant names, file names, and predicate prefixes."
+---
+
+Naming cops check that identifiers follow the naming conventions described in the [Ruby Style Guide](https://rubystyle.guide). Like Style cops, many Naming cops support multiple `EnforcedStyle` options so you can adapt them to your team's preferences.
+
+## Key cops
+
+<AccordionGroup>
+  <Accordion title="Naming/MethodName">
+    Enforces `snake_case` for method names. This is the standard Ruby convention.
+
+    ```ruby
+    # bad
+    def MyMethod
+    end
+
+    def my-method
+    end
+
+    # good
+    def my_method
+    end
+    ```
+
+    The cop supports `snake_case` (default) and `camelCase` enforced styles.
+  </Accordion>
+
+  <Accordion title="Naming/VariableName">
+    Enforces `snake_case` for variable names (local variables, instance variables, class variables, and global variables).
+
+    ```ruby
+    # bad
+    myVariable = 1
+    @myInstanceVar = 2
+
+    # good
+    my_variable = 1
+    @my_instance_var = 2
+    ```
+  </Accordion>
+
+  <Accordion title="Naming/ConstantName">
+    Enforces `SCREAMING_SNAKE_CASE` for constant names.
+
+    ```ruby
+    # bad
+    MyConstant = 1
+    My_Constant = 2
+
+    # good
+    MY_CONSTANT = 1
+    ```
+  </Accordion>
+
+  <Accordion title="Naming/ClassAndModuleCamelCase">
+    Enforces `CamelCase` for class and module names.
+
+    ```ruby
+    # bad
+    class My_class
+    end
+
+    module my_module
+    end
+
+    # good
+    class MyClass
+    end
+
+    module MyModule
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Naming/FileName">
+    Checks that Ruby source files are named using `snake_case` and that the filename matches the primary class or module defined within (when applicable).
+
+    ```
+    # bad
+    lib/MyClass.rb
+    lib/my-class.rb
+
+    # good
+    lib/my_class.rb
+    ```
+
+    You can configure `ExpectMatchingDefinition` to require that the filename matches the class/module name.
+  </Accordion>
+
+  <Accordion title="Naming/PredicateName (and Naming/PredicateMethod)">
+    `Naming/PredicatePrefix` checks that predicate methods (those returning a boolean) are prefixed with `is_`, `has_`, or `have_` only when it matches the Ruby convention. The Ruby Style Guide recommends avoiding the `is_` prefix in favor of a plain question-mark suffix.
+
+    `Naming/PredicateMethod` checks that predicate methods end with `?`.
+
+    ```ruby
+    # bad
+    def is_empty?
+    end
+
+    def has_permission?(user)
+    end
+
+    # good
+    def empty?
+    end
+
+    def permission?(user)
+    end
+    ```
+
+    Configure `ForbiddenPrefixes` to control which prefixes are disallowed.
+  </Accordion>
+
+  <Accordion title="Naming/AccessorMethodName">
+    Checks that accessor methods do not use the `get_` or `set_` prefixes, which are Java-style conventions not idiomatic in Ruby.
+
+    ```ruby
+    # bad
+    def get_attribute
+    end
+
+    def set_attribute(value)
+    end
+
+    # good
+    def attribute
+    end
+
+    def attribute=(value)
+    end
+    ```
+
+    The cop only flags the method when the arity matches the expected getter (zero arguments) or setter (exactly one argument) pattern.
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+- [Configuration overview](/configuration/overview) — how to configure cops in `.rubocop.yml`
+- [Cop settings](/configuration/cop-settings) — `EnforcedStyle` and other shared options
+- [Cops overview](/cops/overview) — all departments at a glance

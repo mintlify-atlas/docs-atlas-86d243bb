@@ -1,0 +1,211 @@
+---
+title: "Bundler and Gemspec cops"
+description: "Bundler cops check for style and bad practices in Gemfile files. Gemspec cops check for style and correctness issues in .gemspec files."
+---
+
+Two departments cover the files that describe a Ruby project's dependencies and packaging metadata.
+
+- **Bundler** — checks `Gemfile`, `gems.rb`, and related lockfiles
+- **Gemspec** — checks `.gemspec` files
+
+## Bundler cops
+
+Bundler cops enforce style and best practices in `Gemfile` (or `gems.rb`) files.
+
+<AccordionGroup>
+  <Accordion title="Bundler/DuplicatedGem">
+    A gem's requirements should be listed only once in a `Gemfile`. Duplicate entries are almost always a mistake and the later entry silently overrides the earlier one.
+
+    ```ruby
+    # bad
+    gem 'rubocop'
+    gem 'rubocop'
+
+    # bad — same gem in two groups
+    group :development do
+      gem 'rubocop'
+    end
+
+    group :test do
+      gem 'rubocop'
+    end
+
+    # good — combined into one declaration
+    group :development, :test do
+      gem 'rubocop'
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Bundler/GemFilename">
+    Verifies that a project uses a consistent bundle filename — either `Gemfile` + `Gemfile.lock` or `gems.rb` + `gems.locked` — and does not mix the two styles.
+
+    ```ruby
+    # bad (EnforcedStyle: Gemfile)
+    # Project contains gems.rb and gems.locked files
+
+    # good
+    # Project contains Gemfile and Gemfile.lock
+    ```
+
+    ```yaml
+    Bundler/GemFilename:
+      EnforcedStyle: Gemfile  # or gems.rb
+    ```
+  </Accordion>
+
+  <Accordion title="Bundler/GemVersion">
+    Enforces that gem declarations either include or exclude a version specifier (or commit reference), depending on configuration.
+
+    ```ruby
+    # bad (EnforcedStyle: required)
+    gem 'rubocop'
+
+    # good
+    gem 'rubocop', '~> 1.12'
+    gem 'rubocop', '>= 1.10.0'
+    gem 'rubocop', branch: 'main'
+    ```
+
+    <Note>
+      This cop is disabled by default (`Enabled: false`). Enable it explicitly if your project requires version pinning.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Bundler/InsecureProtocolSource">
+    Flags the use of deprecated symbol-style gem sources (e.g. `source :rubygems`), which default to using HTTP. Use a full HTTPS URL instead.
+
+    ```ruby
+    # bad
+    source :rubygems
+    source :rubyforge
+
+    # good
+    source 'https://rubygems.org'
+    ```
+
+    Set `AllowHttpProtocol: false` to also flag `http://` sources.
+  </Accordion>
+
+  <Accordion title="Bundler/OrderedGems">
+    Enforces alphabetical ordering of gems within each group. Sorted gem lists are easier to scan and produce cleaner diffs.
+
+    ```ruby
+    # bad
+    gem 'rubocop'
+    gem 'rspec'
+
+    # good
+    gem 'rspec'
+    gem 'rubocop'
+    ```
+
+    By default, comments act as group separators so you can organize gems into commented sections without triggering this cop.
+  </Accordion>
+</AccordionGroup>
+
+## Gemspec cops
+
+Gemspec cops check `.gemspec` files for correctness and best practices.
+
+<AccordionGroup>
+  <Accordion title="Gemspec/DeprecatedAttributeAssignment">
+    Checks that deprecated gemspec attributes (such as `test_files`) are not set. Removing deprecated attributes allows RubyGems to produce smaller packed gems.
+
+    ```ruby
+    # bad
+    Gem::Specification.new do |spec|
+      spec.name = 'my_gem'
+      spec.test_files = Dir.glob('test/**/*')
+    end
+
+    # good
+    Gem::Specification.new do |spec|
+      spec.name = 'my_gem'
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Gemspec/DuplicatedAssignment">
+    An attribute should be assigned only once in a gemspec. Duplicate assignments are almost always a mistake — only the last one takes effect.
+
+    ```ruby
+    # bad
+    Gem::Specification.new do |spec|
+      spec.name = 'rubocop'
+      spec.name = 'rubocop2'  # overwrites the first
+    end
+
+    # bad — duplicate metadata key
+    Gem::Specification.new do |spec|
+      spec.metadata['key'] = 'value'
+      spec.metadata['key'] = 'value'
+    end
+
+    # good
+    Gem::Specification.new do |spec|
+      spec.name = 'rubocop'
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Gemspec/OrderedDependencies">
+    Checks that dependencies declared with `add_dependency`, `add_runtime_dependency`, and `add_development_dependency` are listed in alphabetical order.
+
+    ```ruby
+    # bad
+    spec.add_dependency 'rubocop'
+    spec.add_dependency 'rspec'
+
+    # good
+    spec.add_dependency 'rspec'
+    spec.add_dependency 'rubocop'
+    ```
+  </Accordion>
+
+  <Accordion title="Gemspec/RequiredRubyVersion">
+    Checks that `required_ruby_version` is set to a valid, non-blank value that matches the `TargetRubyVersion` configured in `.rubocop.yml`. This ensures RuboCop uses the same Ruby version assumption as the gem itself.
+
+    ```ruby
+    # bad — no required_ruby_version set
+    Gem::Specification.new do |spec|
+    end
+
+    # bad — version doesn't match TargetRubyVersion
+    Gem::Specification.new do |spec|
+      spec.required_ruby_version = '>= 2.4.0'
+    end
+
+    # good (when TargetRubyVersion is 3.1)
+    Gem::Specification.new do |spec|
+      spec.required_ruby_version = '>= 3.1.0'
+    end
+    ```
+  </Accordion>
+
+  <Accordion title="Gemspec/RubyVersionGlobalsUsage">
+    Checks that `RUBY_VERSION` and `Ruby::VERSION` constants are not used in gemspec files. The value of these constants is determined at the time `rake release` is run, not at the time the gem is installed by a user, which can create incorrect version-based dependency decisions.
+
+    ```ruby
+    # bad
+    Gem::Specification.new do |spec|
+      if RUBY_VERSION >= '3.0'
+        spec.add_dependency 'gem_a'
+      else
+        spec.add_dependency 'gem_b'
+      end
+    end
+
+    # good — declare both dependencies unconditionally,
+    # or use required_ruby_version to restrict compatibility
+    Gem::Specification.new do |spec|
+      spec.add_dependency 'gem_a'
+    end
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+- [Configuration overview](/configuration/overview) — how to configure cops in `.rubocop.yml`
+- [Cops overview](/cops/overview) — all departments at a glance

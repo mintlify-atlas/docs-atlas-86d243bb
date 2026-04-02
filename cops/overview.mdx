@@ -1,0 +1,92 @@
+---
+title: "Cops overview"
+description: "Learn what RuboCop cops are, how departments are organized, and how to run or skip specific cops."
+---
+
+In RuboCop, every individual check is called a **cop**. Each cop is responsible for detecting one particular offense. Cops are grouped into **departments** based on the class of issue they address.
+
+## Naming convention
+
+Cops follow the naming pattern `Department/CopName`. For example:
+
+- `Style/StringLiterals` — the `StringLiterals` cop in the `Style` department
+- `Metrics/MethodLength` — the `MethodLength` cop in the `Metrics` department
+- `Layout/IndentationWidth` — the `IndentationWidth` cop in the `Layout` department
+
+## Enabled and disabled state
+
+Every cop has an `Enabled` setting in `config/default.yml`. By default, most cops are enabled. Some newer or more opinionated cops ship with `Enabled: false` and must be opted into explicitly.
+
+You can override the enabled state for any cop in your `.rubocop.yml`:
+
+```yaml
+Style/Documentation:
+  Enabled: false
+
+Metrics/MethodLength:
+  Enabled: true
+  Max: 20
+```
+
+## Cop metadata
+
+Each cop entry in `config/default.yml` includes metadata that helps you understand its status:
+
+| Field | Description |
+|---|---|
+| `Enabled` | Whether the cop runs by default |
+| `VersionAdded` | The RuboCop version that introduced the cop |
+| `VersionChanged` | The last version that changed the cop's behavior or defaults |
+| `SafeAutoCorrect` | Whether autocorrection is guaranteed not to change behavior |
+
+## Running specific cops
+
+Run only a single cop or a department:
+
+```bash
+rubocop --only Style/StringLiterals
+rubocop --only Style
+```
+
+Exclude a specific cop or department:
+
+```bash
+rubocop --except Metrics/LineLength
+rubocop --except Metrics
+```
+
+Run only Lint cops (equivalent to `--only Lint`):
+
+```bash
+rubocop --lint
+# or
+rubocop -l
+```
+
+The `--lint` flag can be combined with `--only` to run all enabled Lint cops plus a selection of others.
+
+## Departments
+
+<CardGroup cols={2}>
+  <Card title="Layout" icon="align-left" href="/cops/layout">
+    Formatting concerns: indentation, whitespace, blank lines, and alignment. Layout autocorrections never change program behavior.
+  </Card>
+  <Card title="Lint" icon="triangle-alert" href="/cops/lint">
+    Probable bugs and bad practices. Implements Ruby's built-in `-w` lint checks and adds many more. Disabling Lint cops is generally inadvisable.
+  </Card>
+  <Card title="Style" icon="paintbrush" href="/cops/style">
+    Stylistic preferences based on the Ruby Style Guide. The largest department, covering hash syntax, string literals, method style, and more.
+  </Card>
+  <Card title="Metrics" icon="chart-bar" href="/cops/metrics">
+    Measurable code properties: method length, class length, cyclomatic complexity, and ABC size. Each cop has a configurable `Max` threshold.
+  </Card>
+  <Card title="Naming" icon="tag" href="/cops/naming">
+    Naming conventions for methods, variables, constants, files, and classes. Many cops support multiple enforced styles.
+  </Card>
+  <Card title="Security" icon="shield" href="/cops/security">
+    Method calls and constructs associated with known security risks, such as `eval`, `YAML.load`, and `Marshal.load`.
+  </Card>
+  <Card title="Bundler and Gemspec" icon="package" href="/cops/bundler-gemspec">
+    Style and correctness checks for `Gemfile` and `.gemspec` files.
+  </Card>
+</CardGroup>

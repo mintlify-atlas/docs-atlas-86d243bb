@@ -1,0 +1,123 @@
+---
+title: "Auto-generated Configuration"
+description: "Use --auto-gen-config to generate a .rubocop_todo.yml that silences existing offenses, then gradually clean up your codebase cop by cop."
+keywords: ["rubocop", "auto-gen-config", "rubocop_todo.yml", "todo", "exclude-limit", "regenerate-todo"]
+---
+
+When adopting RuboCop on an existing codebase, you may encounter a large number of offenses. Rather than fixing everything at once, `--auto-gen-config` lets you suppress current violations and address them incrementally.
+
+## How it works
+
+Running `--auto-gen-config` does two things:
+
+1. Creates a `.rubocop_todo.yml` file that disables or tunes cops to eliminate all current offenses
+2. Adds `inherit_from: .rubocop_todo.yml` to your `.rubocop.yml` if it is not already there
+
+```bash
+bundle exec rubocop --auto-gen-config
+```
+
+After this, `rubocop` runs clean. The `.rubocop_todo.yml` contains entries like:
+
+```yaml
+# Offense count: 5
+# Cop supports --autocorrect.
+# Configuration parameters: AllowedVariables.
+Style/GlobalVars:
+  Exclude:
+    - 'lib/foo.rb'
+    - 'lib/bar.rb'
+
+# Offense count: 47
+# Cop supports --autocorrect.
+Layout/TrailingWhitespace:
+  Enabled: false
+```
+
+Each entry either excludes specific offending files or disables the cop entirely once the offending file count exceeds a threshold.
+
+## Controlling the exclude limit
+
+By default, a cop is disabled entirely (rather than listing individual files) once it has offenses in more than 15 files. Adjust this with `--exclude-limit`:
+
+```bash
+bundle exec rubocop --auto-gen-config --exclude-limit 5
+```
+
+To always list individual files regardless of count, use `--no-exclude-limit`:
+
+```bash
+bundle exec rubocop --auto-gen-config --no-exclude-limit
+```
+
+## Working through the TODO
+
+Once `.rubocop_todo.yml` is generated, you can work through it incrementally:
+
+<Steps>
+  <Step title="Review the generated entries">
+    Open `.rubocop_todo.yml` and read the comments above each entry. They often reveal useful information — for example, if a cop has an `EnforcedStyle`, the comment may tell you which style is dominant in your codebase.
+  </Step>
+  <Step title="Move permanent exceptions to .rubocop.yml">
+    For rules that genuinely do not fit your project's style, cut and paste the configuration from `.rubocop_todo.yml` into `.rubocop.yml`. This makes the decision explicit and permanent.
+  </Step>
+  <Step title="Fix offenses and remove entries">
+    For the remaining entries, fix the underlying code and delete the corresponding entry from `.rubocop_todo.yml`. Work through them one cop at a time.
+  </Step>
+  <Step title="Regenerate after code changes">
+    If new code introduces offenses, regenerate the file with:
+
+    ```bash
+    bundle exec rubocop --regenerate-todo
+    ```
+
+    This reruns `--auto-gen-config` with the same options used previously.
+  </Step>
+</Steps>
+
+<Tip>
+Pay attention to comments in `.rubocop_todo.yml`. A cop with `EnforcedStyle` may not need to be disabled at all — you may just need to pick the style that matches your existing code.
+</Tip>
+
+## Metrics cops
+
+`Metrics` cops are handled differently. Instead of excluding files, `--auto-gen-config` sets a `Max` parameter just high enough to silence current offenses:
+
+```yaml
+# Offense count: 1, highest offense: 28
+Metrics/MethodLength:
+  Max: 28
+```
+
+If you prefer file-based exclusions for `Metrics` cops (matching how other cops are handled), use `--auto-gen-only-exclude`:
+
+```bash
+bundle exec rubocop --auto-gen-config --auto-gen-only-exclude
+```
+
+Note: if the number of excluded files would exceed the exclude limit, the `Max` value is still adjusted.
+
+## EnforcedStyle detection
+
+When a cop has an `EnforcedStyle` option and one style is consistently used across all files, `--auto-gen-config` automatically adds the matching `EnforcedStyle` setting instead of disabling the cop. This reduces the number of disabledcops in `.rubocop_todo.yml`.
+
+To disable this detection and always use file-based exclusions:
+
+```bash
+bundle exec rubocop --auto-gen-config --no-auto-gen-enforced-style
+```
+
+## Other ways to silence offenses
+
+In addition to configuration, you can silence individual offenses inline using [source code directives](/usage/source-code-directives). These can be added manually or applied automatically with `--autocorrect`.
+
+## Reference
+
+| Flag | Description |
+|------|-------------|
+| `--auto-gen-config` | Generate `.rubocop_todo.yml` and update `.rubocop.yml` |
+| `--exclude-limit COUNT` | Max files before a cop is disabled entirely (default: 15) |
+| `--no-exclude-limit` | Never disable a cop; always list individual files |
+| `--auto-gen-only-exclude` | Use file exclusions for Metrics cops instead of Max |
+| `--no-auto-gen-enforced-style` | Disable automatic EnforcedStyle detection |
+| `--regenerate-todo` | Rerun `--auto-gen-config` with the same options as before |

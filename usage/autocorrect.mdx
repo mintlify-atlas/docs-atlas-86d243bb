@@ -1,0 +1,163 @@
+---
+title: "Autocorrect"
+description: "Automatically fix RuboCop offenses with safe or unsafe autocorrection modes."
+---
+
+RuboCop can automatically fix many offenses it detects. There are three correction modes:
+
+| Flag | What it fixes |
+|------|---------------|
+| `-a` / `--autocorrect` | Safe corrections only — never changes code semantics. |
+| `-A` / `--autocorrect-all` | All corrections, including unsafe ones that may change behavior. |
+| `-x` / `--fix-layout` | Layout (formatting) corrections only — never changes logic. |
+
+<Tip>
+  Always review the diff and run your test suite after autocorrecting, especially when using `-A`.
+</Tip>
+
+## Safe vs. unsafe autocorrect
+
+RuboCop uses two orthogonal safety attributes per cop:
+
+- **`Safe`** — whether the cop can produce false positives by design. A cop marked `Safe: false` may flag correct code.
+- **`SafeAutoCorrect`** — whether the correction preserves code semantics. If the cop itself is unsafe, its autocorrect is automatically treated as unsafe too.
+
+When you run `rubocop -a`, cops or corrections marked as unsafe are skipped entirely. When you run `rubocop -A`, every correction is applied regardless of safety.
+
+### Example: unsafe cop
+
+```ruby
+class Miner
+  def dig(how_deep)
+    # ...
+  end
+end
+
+Miner.new.dig(42) # => Style/SingleArgumentDig reports an offense here,
+                  #    but this use of `dig` is intentional
+```
+
+`Style/SingleArgumentDig` is marked `Safe: false` because it can misidentify valid uses of a method named `dig`. Running `rubocop -a` skips it; `rubocop -A` applies its correction.
+
+### Example: safe cop with unsafe autocorrect
+
+```ruby
+# example.rb — missing the frozen string literal magic comment
+
+str = 'hello'
+str << 'world'
+```
+
+`Style/FrozenStringLiteralComment` correctly detects the missing comment (`Safe: true`), but its autocorrect adds:
+
+```ruby
+# frozen_string_literal: true
+
+str = 'hello'
+str << 'world'  # now raises FrozenError at runtime!
+```
+
+The correction is semantically unsafe because `str` is mutated with `<<`. The file needs a manual fix:
+
+```ruby
+# frozen_string_literal: true
+
+str = +'hello'  # unary + produces an unfrozen string
+str << 'world'  # ok
+```
+
+Because the autocorrect can break code, this cop has `SafeAutoCorrect: false`. Use `-a` to skip it or `-A` to apply it and fix up manually.
+
+---
+
+## Running autocorrect
+
+<Steps>
+  <Step title="Preview what will change">
+    Run RuboCop without autocorrect first to see all offenses:
+
+    ```bash
+    bundle exec rubocop
+    ```
+  </Step>
+
+  <Step title="Apply safe corrections">
+    ```bash
+    bundle exec rubocop --autocorrect
+    # or the short form:
+    bundle exec rubocop -a
+    ```
+  </Step>
+
+  <Step title="Apply all corrections (safe + unsafe)">
+    ```bash
+    bundle exec rubocop --autocorrect-all
+    # or the short form:
+    bundle exec rubocop -A
+    ```
+  </Step>
+
+  <Step title="Review and test">
+    Inspect the diff and run your test suite to catch any behavior changes introduced by unsafe corrections.
+  </Step>
+</Steps>
+
+---
+
+## Fix layout only
+
+`--fix-layout` (short: `-x`) is a focused mode that runs only `Layout` department cops and applies their corrections. It is always safe — layout cops only reformat code, never change its meaning.
+
+```bash
+bundle exec rubocop --fix-layout
+```
+
+---
+
+## Disabling uncorrectable offenses
+
+When adopting RuboCop on an existing codebase, some offenses may not be automatically correctable. The `--disable-uncorrectable` flag inserts `# rubocop:todo` comments for every offense that could not be fixed, so you can address them gradually:
+
+```bash
+bundle exec rubocop --autocorrect --disable-uncorrectable
+```
+
+Before:
+
+```ruby
+def calculate(a,b,c,d,e,f)
+  # ...
+end
+```
+
+After (when the cop has no autocorrect):
+
+```ruby
+def calculate(a,b,c,d,e,f) # rubocop:todo Metrics/ParameterLists
+  # ...
+end
+```
+
+<Note>
+  `--disable-uncorrectable` requires `--autocorrect` or `--autocorrect-all`.
+</Note>
+
+---
+
+## Configuring autocorrect per cop
+
+Individual cop autocorrect behavior can be configured in `.rubocop.yml` using the `AutoCorrect` key:
+
+| Value | Behavior |
+|-------|----------|
+| `always` | Always autocorrect when `-a` or `-A` is used (default). |
+| `contextual` | Autocorrect only when the correction can be verified safe in context. |
+| `disabled` | Never autocorrect, even with `-A`. |
+
+```yaml
+# .rubocop.yml
+Style/FrozenStringLiteralComment:
+  AutoCorrect: disabled
+```
+
+The `contextual` setting is used by cops whose corrections are safe in some contexts but not others. See [Cop Settings](/configuration/cop-settings) for the full reference.

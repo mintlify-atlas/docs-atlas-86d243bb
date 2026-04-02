@@ -1,0 +1,147 @@
+---
+title: "Server Mode"
+description: "Keep a RuboCop process warm to dramatically reduce startup time for repeated CLI runs and editor integrations."
+---
+
+Server mode keeps a long-lived RuboCop process running in the background so that subsequent `rubocop` invocations skip the Ruby `require` phase entirely. This can reduce startup time by up to **850×**.
+
+<Note>
+  Server mode was introduced in RuboCop 1.31. It is not supported on JRuby or Windows, as those
+  platforms do not support the `fork` system call.
+</Note>
+
+<Note>
+  If you want real-time feedback inside your editor, use [LSP](/usage/lsp) instead. Server mode
+  is primarily useful for terminal workflows and scripts.
+</Note>
+
+---
+
+## How it works
+
+Normally, every `rubocop` invocation loads hundreds of Ruby files. With server mode:
+
+1. A standalone server process loads the RuboCop runtime once.
+2. Every subsequent `rubocop` command sends its work to the server via a local socket instead of loading everything from scratch.
+3. The server automatically restarts when it detects a RuboCop version change or a configuration file update.
+
+---
+
+## Starting the server
+
+<Tabs>
+  <Tab title="Inspect and start">
+    Start the server if it is not already running, then run inspection immediately:
+
+    ```bash
+    rubocop --server
+    ```
+  </Tab>
+  <Tab title="Start only">
+    Start the server process without running an inspection:
+
+    ```bash
+    rubocop --start-server
+    # RuboCop server starting on 127.0.0.1:55772.
+    ```
+
+    If the server is already running, the command prints its PID and exits:
+
+    ```bash
+    rubocop --start-server
+    # RuboCop server (16060) is already running.
+    ```
+  </Tab>
+  <Tab title="Foreground (Docker)">
+    Run the server in the foreground so it stays attached to the terminal — useful in containers:
+
+    ```bash
+    rubocop --start-server --no-detach
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Stopping and restarting
+
+```bash
+# Stop the server
+rubocop --stop-server
+
+# Restart the server (required after rubocop upgrades or config changes)
+rubocop --restart-server
+# RuboCop server starting on 127.0.0.1:55822.
+
+# Check whether the server is running
+rubocop --server-status
+```
+
+<Tip>
+  The server does **not** reload configuration automatically while it is running. After editing
+  `.rubocop.yml` or running `bundle update`, restart the server with `rubocop --restart-server`.
+</Tip>
+
+When you run `bundle update` or modify a local config file (`.rubocop.yml`, `.rubocop_todo.yml`,
+or files referenced by `inherit_from`/`require`), the next `rubocop --server` invocation detects
+the incompatibility and restarts automatically:
+
+```bash
+rubocop --server
+# RuboCop version incompatibility found, RuboCop server restarting...
+# RuboCop server starting on 127.0.0.1:60665.
+```
+
+---
+
+## All server commands
+
+| Flag | Description |
+|------|-------------|
+| `--server` | Start the server if not running, then run inspection via the server. |
+| `--no-server` | Stop the server if running and run inspection without it. |
+| `--start-server` | Start the server process only (no inspection). |
+| `--stop-server` | Stop the server process. |
+| `--restart-server` | Restart the server process. |
+| `--server-status` | Show whether the server is running and its PID. |
+| `--no-detach` | Run the server in the foreground (default is daemonized). |
+
+---
+
+## Environment variables
+
+Override the server host and port with environment variables:
+
+| Variable | Description |
+|----------|-------------|
+| `RUBOCOP_SERVER_HOST` | Server host address (default: `127.0.0.1`). |
+| `RUBOCOP_SERVER_PORT` | Server port number (default: auto-assigned). |
+
+```bash
+RUBOCOP_SERVER_PORT=98989 rubocop --start-server
+```
+
+---
+
+## Making server mode the default
+
+Add `--server` to your `RUBOCOP_OPTS` environment variable or to a `.rubocop` file in your project root to use server mode by default on every invocation:
+
+```bash
+# In ~/.bashrc or ~/.zshrc
+export RUBOCOP_OPTS="--server"
+```
+
+Other server commands (`--stop-server`, `--restart-server`, etc.) passed on the command line take precedence over the default.
+
+---
+
+## Verifying the server process
+
+```bash
+ps aux | grep 'rubocop --server'
+# user  16060  ...  rubocop --server /Users/user/src/github.com/myproject
+# user  16337  ...  rubocop --server /Users/user/src/github.com/otherapp
+```
+
+Each project directory gets its own server process, so multiple projects can run independent servers simultaneously.

@@ -1,0 +1,333 @@
+---
+title: "Writing Custom Cops"
+description: "Implement project-specific RuboCop cops using the cop API, node pattern DSL, and autocorrect support."
+---
+
+Custom cops let you enforce conventions that are specific to your project or organization — things that no general-purpose cop would know about. They live alongside your application code, are loaded via `require:` in `.rubocop.yml`, and work exactly like built-in cops.
+
+## Scaffolding a new cop
+
+The fastest way to start is the `new_cop` rake task. Run it from inside the RuboCop project directory (or your plugin gem):
+
+```bash
+bundle exec rake 'new_cop[Department/CopName]'
+```
+
+This generates:
+
+- `lib/rubocop/cop/department/cop_name.rb` — the cop source file
+- `spec/rubocop/cop/department/cop_name_spec.rb` — the RSpec spec file
+- An entry in `config/default.yml`
+- A `require_relative` line injected into `lib/rubocop.rb`
+
+After generation, follow the four steps printed by the task:
+
+<Steps>
+  <Step title="Update the description">
+    Edit the description in `config/default.yml` to explain what the cop checks.
+  </Step>
+  <Step title="Implement the cop">
+    Fill in the generated source file with your detection logic.
+  </Step>
+  <Step title="Write specs">
+    Cover both offense and non-offense cases in the generated spec file.
+  </Step>
+  <Step title="Add a changelog entry">
+    Run `bundle exec rake changelog:new` to generate a correctly formatted entry.
+  </Step>
+</Steps>
+
+## Cop class structure
+
+Every cop inherits from `RuboCop::Cop::Base`. Here is the complete structure with all the key conventions:
+
+```ruby
+# frozen_string_literal: true
+
+module RuboCop
+  module Cop
+    module Style
+      # Checks for calls to `#bad_method` and suggests `#good_method` instead.
+      #
+      # @safety
+      #   Autocorrect is unsafe because the two methods are not always
+      #   equivalent in subclasses.
+      #
+      # @example
+      #   # bad
+      #   something.bad_method(arg)
+      #
+      #   # good
+      #   something.good_method(arg)
+      #
+      class MyCustomCop < Base
+        extend AutoCorrector
+
+        MSG = 'Use `#good_method` instead of `#bad_method`.'
+
+        # Performance optimization: on_send is only called when the method
+        # name matches one of these values.
+        RESTRICT_ON_SEND = %i[bad_method].freeze
+
+        # @!method bad_method_call?(node)
+        def_node_matcher :bad_method_call?, <<~PATTERN
+          (send _ :bad_method ...)
+        PATTERN
+
+        def on_send(node)
+          return unless bad_method_call?(node)
+
+          add_offense(node) do |corrector|
+            corrector.replace(node.loc.selector, 'good_method')
+          end
+        end
+        alias on_csend on_send
+      end
+    end
+  end
+end
+```
+
+### Key conventions
+
+| Convention | Purpose |
+|------------|---------|
+| `extend AutoCorrector` | Required when the cop provides a corrector block. Without it, RuboCop will not expose the cop as autocorrectable. |
+| `RESTRICT_ON_SEND` | Lists the method names that trigger `on_send`. RuboCop skips the callback entirely for all other method names. Always define this when using `on_send`. |
+| `alias on_csend on_send` | Ensures the cop also handles safe navigation calls (`object&.bad_method`). Omit only if the cop explicitly does not apply to safe navigation. |
+| `alias on_numblock on_block` | Handles numbered-parameter blocks (`_1`, `_2`, …). Add alongside `on_block`. |
+| `alias on_itblock on_block` | Handles `it`-parameter blocks. Add alongside `on_block`. |
+| `def_node_matcher` | DSL for matching AST node patterns. Prefer it over manual `node.type` checks. |
+| `@!method` YARD tag | Documents the generated matcher method. Required above every `def_node_matcher` and `def_node_search`. |
+
+## Understanding the AST
+
+RuboCop uses the [parser](https://github.com/whitequark/parser) gem to build an Abstract Syntax Tree from Ruby source. You can inspect the AST for any snippet using `ruby-parse`:
+
+```bash
+gem install parser
+ruby-parse -e '!array.empty?'
+# => (send
+#      (send
+#        (send nil :array) :empty?) :!)
+```
+
+Use `ruby-parse` whenever you need to figure out which node type and pattern to match against.
+
+## Node pattern DSL
+
+`def_node_matcher` and `def_node_search` let you write declarative patterns against the AST. A pattern mirrors the AST structure:
+
+```ruby
+# Match any call to :empty? on any receiver
+# @!method empty_call?(node)
+def_node_matcher :empty_call?, <<~PATTERN
+  (send _ :empty?)
+PATTERN
+
+# Match !<expr>.empty? and capture the receiver
+# @!method not_empty_call?(node)
+def_node_matcher :not_empty_call?, <<~PATTERN
+  (send (send $(...) :empty?) :!)
+PATTERN
+```
+
+Pattern tokens:
+
+| Token | Meaning |
+|-------|---------|
+| `_` | Any single node |
+| `...` | Any number of nodes |
+| `$` | Capture the following node |
+| `nil?` | Literal nil or absence of a node |
+| `{ a b }` | Either `a` or `b` |
+
+## Complete example cop
+
+This cop detects `!array.empty?` and autocorrects it to `array.any?`:
+
+```ruby
+# frozen_string_literal: true
+
+module RuboCop
+  module Cop
+    module Style
+      # Checks for `!<expr>.empty?` and suggests using `.any?` instead.
+      #
+      # @example
+      #   # bad
+      #   !array.empty?
+      #
+      #   # good
+      #   array.any?
+      #
+      class SimplifyNotEmptyWithAny < Base
+        extend AutoCorrector
+
+        MSG = 'Use `.any?` instead of negating `.empty?`.'
+        RESTRICT_ON_SEND = %i[!].freeze
+
+        # @!method not_empty_call?(node)
+        def_node_matcher :not_empty_call?, <<~PATTERN
+          (send (send $(...) :empty?) :!)
+        PATTERN
+
+        def on_send(node)
+          expression = not_empty_call?(node)
+          return unless expression
+
+          add_offense(node) do |corrector|
+            corrector.replace(node, "#{expression.source}.any?")
+          end
+        end
+        alias on_csend on_send
+      end
+    end
+  end
+end
+```
+
+## Version constraints
+
+### Requiring a minimum Ruby version
+
+```ruby
+class MyVersionedCop < Base
+  extend TargetRubyVersion
+
+  minimum_target_ruby_version 3.1
+
+  # cop will not run on projects targeting Ruby < 3.1
+end
+```
+
+### Requiring a gem
+
+```ruby
+class MyGemCop < Base
+  requires_gem 'my-gem', '>= 2.0', '< 4.0'
+
+  # cop will only run when my-gem is present in the bundle
+end
+```
+
+## Loading custom cops
+
+For cops that live inside your application, use `require:` in `.rubocop.yml`:
+
+```yaml .rubocop.yml
+require:
+  - ./lib/rubocop/cop/my_project/my_custom_cop
+```
+
+Paths starting with `.` are resolved relative to `.rubocop.yml`. Absolute paths are also accepted.
+
+For a shareable plugin gem, use the plugin system instead. See [Plugins](/extensions/plugins).
+
+## Writing specs
+
+Use `expect_offense` with `^` caret markers to annotate the offending range, and `expect_correction` to assert the result after autocorrect:
+
+```ruby
+# frozen_string_literal: true
+
+RSpec.describe RuboCop::Cop::Style::SimplifyNotEmptyWithAny, :config do
+  it 'registers an offense when using `!a.empty?`' do
+    expect_offense(<<~RUBY)
+      !array.empty?
+      ^^^^^^^^^^^^^ Use `.any?` instead of negating `.empty?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      array.any?
+    RUBY
+  end
+
+  it 'does not register an offense when using `.any?`' do
+    expect_no_offenses(<<~RUBY)
+      array.any?
+    RUBY
+  end
+
+  it 'registers an offense on safe navigation' do
+    expect_offense(<<~RUBY)
+      !array&.empty?
+      ^^^^^^^^^^^^^^ Use `.any?` instead of negating `.empty?`.
+    RUBY
+  end
+end
+```
+
+<Tip>
+  Always write a spec for the safe navigation (`&.`) form whenever you alias `on_csend`. This confirms the alias is working correctly.
+</Tip>
+
+### Dynamic offense ranges
+
+When the offending range length depends on a variable, use the interpolation markers:
+
+```ruby
+%w[raise fail].each do |keyword|
+  expect_offense(<<~RUBY, keyword: keyword)
+    %{keyword}(RuntimeError, msg)
+    ^{keyword}^^^^^^^^^^^^^^^^^^^ Redundant `RuntimeError` argument.
+  RUBY
+end
+```
+
+| Marker | Inserts |
+|--------|---------|
+| `%{foo}` | Value of `foo` |
+| `^{foo}` | `'^' * foo.size` (offense range length) |
+| `_{foo}` | `' ' * foo.size` (indentation placeholder) |
+
+### Cop configuration in specs
+
+```ruby
+let(:cop_config) { { 'EnforcedStyle' => 'prefer_any' } }
+```
+
+### Target Ruby version in specs
+
+```ruby
+it 'registers an offense', :ruby31 do
+  # ...
+end
+```
+
+## YARD documentation requirements
+
+Every cop must have YARD documentation that satisfies the CI documentation syntax check:
+
+- The **first line** must be a complete sentence starting with a verb and ending with a period (e.g., "Checks for ...", "Enforces ...").
+- Every cop must have at least one `# bad` / `# good` example pair inside a `@example` block.
+- Each `@example` block must contain **valid Ruby syntax** — the CI task parses every block.
+- Add a separate `@example` block for each `SupportedStyle` or unique configuration key. Mark the default with `(default)`.
+- If the cop's autocorrect is unsafe, explain why in a `@safety` section.
+- List configuration keys in alphabetical order.
+
+```ruby
+# Checks for calls to `#old_api` and suggests the modern equivalent.
+#
+# @safety
+#   Autocorrect is unsafe because `#new_api` has a different return type
+#   when called on frozen objects.
+#
+# @example EnforcedStyle: new_api (default)
+#   # bad
+#   object.old_api
+#
+#   # good
+#   object.new_api
+#
+# @example EnforcedStyle: compat
+#   # bad
+#   object.old_api
+#
+#   # good
+#   object.compat_api
+#
+class MyApiCop < Base
+  # ...
+end
+```

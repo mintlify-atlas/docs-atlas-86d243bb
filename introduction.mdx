@@ -1,0 +1,67 @@
+---
+title: "Introduction"
+description: "RuboCop is a Ruby static code analyzer and formatter that enforces community style guides and automatically corrects offenses."
+---
+
+RuboCop is a Ruby static code analyzer (linter) and code formatter. Out of the box it enforces many of the guidelines outlined in the community [Ruby Style Guide](https://rubystyle.guide). Apart from reporting problems discovered in your code, RuboCop can also automatically fix many of them for you.
+
+## What are cops?
+
+RuboCop's rules are called **cops**. Each cop checks for a specific kind of issue and belongs to a department. The core departments are:
+
+- **Layout** — whitespace, indentation, alignment, and blank lines
+- **Lint** — likely bugs and suspicious code patterns (similar to `ruby -w`)
+- **Style** — coding style and idiom conventions
+- **Metrics** — code complexity and length limits
+- **Naming** — naming conventions for methods, variables, and constants
+- **Security** — potentially unsafe code patterns
+- **Bundler** — best practices in `Gemfile`
+- **Gemspec** — best practices in `.gemspec` files
+
+RuboCop ships with hundreds of cops across these departments. Each cop can be individually enabled, disabled, or tuned in your project's `.rubocop.yml`.
+
+## Key features
+
+**Autocorrect** — Many cops can automatically fix the offenses they find. Run `rubocop --autocorrect` (or `-a`) to apply safe corrections, or `-A` to apply all corrections including unsafe ones.
+
+**Language Server Protocol (LSP)** — RuboCop includes a built-in LSP server, giving you real-time feedback directly in your editor without any additional tooling.
+
+**Model Context Protocol (MCP)** — RuboCop exposes an MCP server so AI coding assistants can query cop documentation and check code against your configuration.
+
+**Server mode** — Start RuboCop as a persistent background server to eliminate per-run startup overhead, significantly speeding up repeated invocations.
+
+**Plugins** — RuboCop has a rich plugin ecosystem. Popular extensions include `rubocop-rails`, `rubocop-rspec`, `rubocop-performance`, and `rubocop-minitest`, each adding cops tailored to their respective domain.
+
+**Formatters** — Output results in multiple formats: the default progress format for interactive use, JSON for tooling integration, JUnit XML for CI, GitHub Actions annotations, HTML reports, and more.
+
+## Ruby Style Guide
+
+RuboCop's default configuration closely follows the community [Ruby Style Guide](https://rubystyle.guide). The project is designed so that a long-term goal of RuboCop (and its extensions) is to cover all guidelines from the community style guides with cops.
+
+That said, RuboCop is highly configurable. You can disable or adjust any cop to match your team's preferences. RuboCop supports virtually every common Ruby style and idiom.
+
+## Compatibility
+
+RuboCop officially supports the following Ruby implementations at runtime:
+
+- **MRI 2.7+** (CRuby)
+- **JRuby 9.4+**
+
+For code analysis, RuboCop can analyze code targeting **Ruby 2.0 and later**, regardless of the Ruby version it runs on. See the [compatibility page](/about/compatibility) for the full support matrix and details on parser engine selection.
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install RuboCop via gem or Bundler.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run your first analysis and understand the output.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/overview">
+    Customize RuboCop's behavior with `.rubocop.yml`.
+  </Card>
+  <Card title="Cops overview" icon="shield-check" href="/cops/overview">
+    Browse all available cops by department.
+  </Card>
+</CardGroup>

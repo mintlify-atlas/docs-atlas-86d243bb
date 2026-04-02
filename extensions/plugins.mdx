@@ -1,0 +1,159 @@
+---
+title: "Plugins"
+description: "Extend RuboCop with plugins for Rails, RSpec, performance analysis, and more. Learn how to load official and third-party plugins."
+---
+
+RuboCop can be extended with additional cops and formatters. There are many official plugins maintained by the RuboCop team, as well as third-party ones.
+
+## Loading plugins
+
+Since RuboCop 1.72, the recommended way to load extensions is through the **plugin system**, which is based on [lint_roller](https://github.com/standardrb/lint_roller). Older extensions that have not been updated yet can still be loaded via `require`.
+
+<Note>
+  The plugin system was introduced in RuboCop 1.72. Extensions that support it will show a warning when loaded with the older `require:` directive, prompting you to migrate.
+</Note>
+
+### Via `.rubocop.yml`
+
+Add a `plugins` key to your `.rubocop.yml` listing the gem names you want to load:
+
+```yaml .rubocop.yml
+plugins:
+  - rubocop-performance
+  - rubocop-rails
+  - rubocop-rspec
+```
+
+Most extension gems with plugin support work with the simple gem-name form shown above.
+
+For a plugin that is not published as a gem, you can specify the require path and class name explicitly:
+
+```yaml .rubocop.yml
+plugins:
+  - rubocop-extension:
+      require_path: path/to/extension/plugin
+      plugin_class_name: RuboCop::Extension::Plugin
+```
+
+### Via command line
+
+Use the `--plugin` flag to load a plugin for a single run without modifying `.rubocop.yml`:
+
+```bash
+rubocop --plugin rubocop-performance
+```
+
+### Legacy `require:` approach
+
+The `require:` directive remains fully supported and will not be removed. It is the right choice for local extensions such as custom cops or formatters stored in your project. Publicly distributed gems are encouraged to migrate to the plugin system.
+
+```yaml .rubocop.yml
+require:
+  - ../my/custom/file.rb
+  - rubocop-extension
+```
+
+<Note>
+  Paths are passed directly to `Kernel.require`. If your file is not in `$LOAD_PATH`, prefix the path with `./` (resolved relative to `.rubocop.yml`) or use an absolute path. Paths containing `-` are also tried with `-` replaced by `/` if the initial load fails.
+</Note>
+
+You can also combine `--require` on the command line:
+
+```bash
+rubocop --require rubocop-extension
+```
+
+## Plugin suggestions
+
+RuboCop inspects your bundle and suggests plugins that match gems you are already using. For example, if your bundle includes `rspec` but not `rubocop-rspec`, RuboCop will suggest enabling it.
+
+To disable all suggestions:
+
+```yaml .rubocop.yml
+AllCops:
+  SuggestExtensions: false
+```
+
+To opt out of a suggestion for a specific plugin only:
+
+```yaml .rubocop.yml
+AllCops:
+  SuggestExtensions:
+    rubocop-rake: false
+```
+
+## Configuring plugin cops
+
+Cops provided by plugins are configured in `.rubocop.yml` the same way as built-in cops:
+
+```yaml .rubocop.yml
+plugins:
+  - rubocop-rails
+
+Rails/TimeZone:
+  Enabled: true
+  EnforcedStyle: strict
+
+Rails/HttpStatus:
+  EnforcedStyle: symbolic
+```
+
+## Official plugins
+
+The main RuboCop gem focuses on the core Ruby language. These official plugins, maintained by the RuboCop core team, cover popular libraries and frameworks:
+
+<CardGroup cols={2}>
+  <Card title="rubocop-rails" icon="gem" href="https://github.com/rubocop/rubocop-rails">
+    Rails-specific analysis cops for ActiveRecord, routing, migrations, and more.
+  </Card>
+  <Card title="rubocop-rspec" icon="gem" href="https://github.com/rubocop/rubocop-rspec">
+    RSpec testing style cops for describe blocks, matchers, mocks, and examples.
+  </Card>
+  <Card title="rubocop-performance" icon="gem" href="https://github.com/rubocop/rubocop-performance">
+    Performance optimization cops that flag inefficient Ruby patterns.
+  </Card>
+  <Card title="rubocop-minitest" icon="gem" href="https://github.com/rubocop/rubocop-minitest">
+    Minitest style cops for assertions, test structure, and conventions.
+  </Card>
+  <Card title="rubocop-rake" icon="gem" href="https://github.com/rubocop/rubocop-rake">
+    Rake task style cops for task definitions and DSL usage.
+  </Card>
+  <Card title="rubocop-thread_safety" icon="gem" href="https://github.com/rubocop/rubocop-thread_safety">
+    Thread safety cops that detect patterns unsafe for concurrent execution.
+  </Card>
+  <Card title="rubocop-capybara" icon="gem" href="https://github.com/rubocop/rubocop-capybara">
+    Capybara-specific analysis for browser test style and selectors.
+  </Card>
+  <Card title="rubocop-factory_bot" icon="gem" href="https://github.com/rubocop/rubocop-factory_bot">
+    factory\_bot-specific style and usage cops.
+  </Card>
+  <Card title="rubocop-rspec_rails" icon="gem" href="https://github.com/rubocop/rubocop-rspec_rails">
+    RSpec Rails-specific analysis combining RSpec and Rails conventions.
+  </Card>
+  <Card title="rubocop-sequel" icon="gem" href="https://github.com/rubocop/rubocop-sequel">
+    Code style checking for the Sequel database toolkit.
+  </Card>
+  <Card title="rubocop-i18n" icon="gem" href="https://github.com/rubocop/rubocop-i18n">
+    Internationalization wrapper function analysis for `gettext` and `rails-i18n`.
+  </Card>
+</CardGroup>
+
+## Third-party plugins
+
+The community maintains many additional plugins:
+
+| Plugin | Description |
+|--------|-------------|
+| [rubocop-sorbet](https://github.com/Shopify/rubocop-sorbet) | Sorbet type annotation style cops |
+| [rubocop-graphql](https://github.com/DmitryTsepelev/rubocop-graphql) | GraphQL-specific analysis |
+| [rubocop-require_tools](https://github.com/milch/rubocop-require_tools) | Dynamic analysis for missing `require` statements |
+| [cookstyle](https://github.com/chef/cookstyle) | Custom cops and config defaults for Chef Infra Cookbooks |
+| [rubocop-packaging](https://github.com/utkarsh2102/rubocop-packaging) | Upstream best practices for downstream (e.g. Debian) compatibility |
+| [rubocop-changed](https://github.com/dukaev/rubocop-changed) | Analyze only changed files to reduce CI time |
+| [rubocop-sketchup](https://github.com/SketchUp/rubocop-sketchup) | SketchUp Ruby API specific analysis |
+
+## Writing your own plugin
+
+To create a plugin gem, use the [rubocop-extension-generator](https://github.com/rubocop/rubocop-extension-generator). It scaffolds the correct file structure, gemspec metadata, and plugin class.
+
+For implementing the cops themselves, see [Writing Custom Cops](/extensions/custom-cops). For plugin specifications and the full lint_roller API, refer to the [lint_roller documentation](https://github.com/standardrb/lint_roller).

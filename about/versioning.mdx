@@ -1,0 +1,129 @@
+---
+title: "Versioning"
+description: "How RuboCop uses semantic versioning, what changes go into each release type, and how to safely upgrade between versions."
+---
+
+RuboCop is stable between major versions — both in terms of API and cop configuration. The goal is to make upgrades predictable: new cops are not enabled automatically between major releases, and existing cop behavior does not change unexpectedly.
+
+## Release policy
+
+RuboCop follows [Semantic Versioning](https://semver.org/). API compatibility between major releases is a priority, since many RuboCop extensions depend on a stable API.
+
+Bug-fix releases address only serious bugs and never introduce new features. The development cycle for the next minor release starts immediately after the previous one ships.
+
+```
+1.1.0  # Feature release (minor)
+1.1.1  # Bug-fix release (patch)
+1.1.2  # Bug-fix release (patch)
+1.2.0  # Feature release (minor)
+```
+
+### What goes into each release type
+
+| Change type | Release |
+| ----------- | ------- |
+| Bug fixes to existing cops | Patch |
+| New cops (added as **pending**) | Minor |
+| New configuration options | Minor |
+| New CLI flags or formatters | Minor |
+| Renaming or moving cops (with backwards-compatible obsoletions) | Minor |
+| Dropping runtime Ruby version support | Minor |
+| Enabling pending cops by default | **Major** |
+| Changing cop defaults (e.g. `EnforcedStyle`) | **Major** |
+| Removing cops without a replacement | **Major** |
+| Breaking changes to the Ruby API | **Major** |
+| Dropping analysis support for a Ruby version | **Major** |
+
+<Note>
+  Dropping **runtime** support for a Ruby version is not a breaking change — it only restricts users to the last RuboCop version that supports their runtime. Dropping **analysis** support (i.e. the ability to check code targeting that Ruby version) is a major change.
+</Note>
+
+## Pending cops
+
+New cops introduced between major versions are set to a **pending** status and are not enabled by default. If a pending cop is not explicitly configured in your `.rubocop.yml`, RuboCop emits a warning at runtime:
+
+```
+The following cops were added to RuboCop, but are not configured. Please
+set Enabled to either `true` or `false` in your `.rubocop.yml` file:
+ - Style/HashEachMethods (0.80)
+ - Style/HashTransformKeys (0.80)
+ - Style/HashTransformValues (0.80)
+For more information: https://docs.rubocop.org/rubocop/versioning.html
+```
+
+This gives you control over when new cops enter your workflow. On a major version update (e.g. 1.x → 2.0), all pending cops are enabled in bulk.
+
+<Note>
+  Occasionally, new cops are introduced as **disabled** by default rather than pending. This typically means the cop is useful but not universally applicable — for example, it enforces an uncommon style or produces too many false positives for general use.
+</Note>
+
+### Enable or disable all pending cops
+
+To suppress the pending cop warning and opt in to all new cops at once, set `NewCops: enable` in your `.rubocop.yml`:
+
+```yaml
+AllCops:
+  NewCops: enable
+```
+
+To explicitly disable all pending cops instead:
+
+```yaml
+AllCops:
+  NewCops: disable
+```
+
+You can also pass `--enable-pending-cops` or `--disable-pending-cops` on the command line. The command-line option takes precedence over `.rubocop.yml`.
+
+### Configure individual pending cops
+
+To enable or disable a specific pending cop without affecting others, set its `Enabled` key directly:
+
+```yaml
+Style/ANewCop:
+  Enabled: true
+```
+
+```yaml
+Style/ANewCop:
+  Enabled: false
+```
+
+## Upgrading safely
+
+To avoid unexpected changes when upgrading RuboCop, use a conservative version constraint in your `Gemfile`:
+
+```ruby
+gem 'rubocop', '~> 1.82', require: false
+```
+
+The pessimistic constraint (`~> 1.82`) allows patch releases but not minor version bumps, giving you control over when you adopt new cops and configuration options.
+
+When you are ready to move to a new minor version:
+
+<Steps>
+  <Step title="Update your Gemfile">
+    Bump the version constraint in your `Gemfile` to the new minor version:
+    ```ruby
+    gem 'rubocop', '~> 1.83', require: false
+    ```
+  </Step>
+  <Step title="Run bundle install">
+    ```bash
+    bundle install
+    ```
+  </Step>
+  <Step title="Review pending cop warnings">
+    Run RuboCop and read the pending cop output. Decide whether to enable or disable each new cop in your `.rubocop.yml`, or set `NewCops: enable` to opt in to all of them.
+  </Step>
+  <Step title="Run the full suite">
+    ```bash
+    bundle exec rubocop
+    ```
+    Fix any new offenses or disable cops that don't apply to your project.
+  </Step>
+</Steps>
+
+<Tip>
+  Use `rubocop --auto-gen-config` to generate a `.rubocop_todo.yml` that disables all currently failing cops. This lets you adopt a new RuboCop version incrementally rather than fixing everything at once.
+</Tip>

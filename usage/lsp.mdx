@@ -1,0 +1,302 @@
+---
+title: "Language Server Protocol (LSP)"
+description: "Use RuboCop's built-in LSP server for real-time offense detection and autocorrect-on-save inside any LSP-compatible editor."
+---
+
+RuboCop includes a built-in [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) server, providing real-time offense detection and autocorrection inside any LSP-compatible editor or IDE.
+
+<Note>
+  The built-in LSP server was introduced in RuboCop 1.53.
+</Note>
+
+The LSP server runs as a long-lived process, so editors get near-instant feedback without the overhead of spawning a new RuboCop process on every keystroke or save.
+
+<Tip>
+  Use the LSP when you want real-time in-editor feedback. For terminal workflows where you just
+  want faster repeated `rubocop` CLI runs, see [Server Mode](/usage/server-mode) instead.
+</Tip>
+
+---
+
+## Starting the LSP server
+
+Your editor or LSP client will launch the server for you. The command to use is:
+
+```bash
+bundle exec rubocop --lsp
+```
+
+<Note>
+  `rubocop --lsp` is intended to be invoked by an LSP client — not run manually by users. Start it
+  by configuring your editor as shown below.
+</Note>
+
+When the server starts, you can verify it is running:
+
+```bash
+ps aux | grep 'rubocop --lsp'
+# user  17414  ...  rubocop --lsp /Users/user/src/github.com/myproject
+```
+
+---
+
+## Editor configuration
+
+<Tabs>
+  <Tab title="VS Code">
+    Install the official [vscode-rubocop](https://marketplace.visualstudio.com/items?itemName=rubocop.vscode-rubocop) extension from the Visual Studio Marketplace.
+
+    For VS Code-based editors such as VSCodium or Eclipse Theia, the extension is available from the [Open VSX Registry](https://open-vsx.org/extension/rubocop/vscode-rubocop).
+
+    The extension manages the LSP server lifecycle automatically — no additional configuration is required for a basic setup.
+  </Tab>
+
+  <Tab title="Emacs (Eglot)">
+    Add the following to your Emacs configuration file (e.g. `~/.emacs.d/init.el`):
+
+    ```lisp
+    (require 'eglot)
+
+    (add-to-list 'eglot-server-programs '(ruby-mode . ("bundle" "exec" "rubocop" "--lsp")))
+    (add-hook 'ruby-mode-hook 'eglot-ensure)
+    ```
+
+    To autocorrect on save:
+
+    ```lisp
+    (add-hook 'ruby-mode-hook
+              (lambda ()
+                (add-hook 'before-save-hook 'eglot-format-buffer nil 'local)))
+    ```
+
+    If you encounter connection problems, run `M-x eglot-reconnect` to reconnect.
+  </Tab>
+
+  <Tab title="Emacs (LSP Mode)">
+    Install [lsp-mode](https://melpa.org/#/lsp-mode) from MELPA, then configure it per the
+    [lsp-rubocop documentation](https://emacs-lsp.github.io/lsp-mode/page/lsp-rubocop/).
+  </Tab>
+
+  <Tab title="Neovim (nvim-lspconfig)">
+    Add the following to `~/.config/nvim/init.lua`:
+
+    ```lua
+    vim.opt.signcolumn = "yes"
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = "ruby",
+      callback = function()
+        vim.lsp.start {
+          name = "rubocop",
+          cmd = { "bundle", "exec", "rubocop", "--lsp" },
+        }
+      end,
+    })
+    ```
+
+    To autocorrect on save:
+
+    ```lua
+    vim.api.nvim_create_autocmd("BufWritePre", {
+      pattern = "*.rb",
+      callback = function()
+        vim.lsp.buf.format()
+      end,
+    })
+    ```
+  </Tab>
+
+  <Tab title="Vim/Neovim (coc.nvim)">
+    Add the following to your coc.nvim settings file (`~/.vim/coc-settings.json` for Vim,
+    `~/.config/nvim/coc-settings.json` for Neovim):
+
+    ```json
+    {
+      "languageserver": {
+        "rubocop": {
+          "command": "bundle",
+          "args": ["exec", "rubocop", "--lsp"],
+          "filetypes": ["ruby"],
+          "rootPatterns": [".git", "Gemfile"],
+          "requireRootPattern": true
+        }
+      }
+    }
+    ```
+
+    To autocorrect on save:
+
+    ```json
+    {
+      "coc.preferences.formatOnSave": true
+    }
+    ```
+  </Tab>
+
+  <Tab title="Helix">
+    Add the following to `~/.config/helix/languages.toml`.
+
+    **Helix 23.10 or later:**
+
+    ```toml
+    [language-server.rubocop]
+    command = "bundle"
+    args = ["exec", "rubocop", "--lsp"]
+
+    [[language]]
+    name = "ruby"
+    auto-format = true
+    language-servers = [
+      { name = "rubocop" }
+    ]
+    ```
+
+    **Helix 23.09 or earlier:**
+
+    ```toml
+    [[language]]
+    name = "ruby"
+    language-server = { command = "bundle", args = ["exec", "rubocop", "--lsp"] }
+    auto-format = true
+    ```
+  </Tab>
+
+  <Tab title="Sublime Text">
+    Install the [Sublime-LSP](https://github.com/sublimelsp/LSP) plugin, then add the following
+    to its settings (`Preferences → Package Settings → LSP → Settings`):
+
+    ```json
+    {
+      "clients": {
+        "rubocop": {
+          "enabled": true,
+          "command": ["bundle", "exec", "rubocop", "--lsp"],
+          "selector": "source.ruby | text.html.ruby | text.html.rails"
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Autocorrection
+
+The LSP server supports the `textDocument/formatting` method. Autocorrection is safe by default (equivalent to `rubocop -a`).
+
+### Switch to unsafe autocorrect
+
+Pass `safeAutocorrect: false` in the LSP `initialize` request to apply unsafe corrections (equivalent to `rubocop -A`):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "method": "initialize",
+  "params": {
+    "initializationOptions": {
+      "safeAutocorrect": false
+    }
+  }
+}
+```
+
+<Note>
+  The `safeAutocorrect` parameter was introduced in RuboCop 1.54. Consult your LSP client's
+  documentation for how to pass initialization options.
+</Note>
+
+### Execute commands
+
+Two `workspace/executeCommand` commands are available, and take precedence over `safeAutocorrect`:
+
+| Command | Equivalent | Description |
+|---------|------------|-------------|
+| `rubocop.formatAutocorrects` | `rubocop -a` | Apply safe corrections only. |
+| `rubocop.formatAutocorrectsAll` | `rubocop -A` | Apply safe and unsafe corrections. |
+
+<Note>
+  `rubocop.formatAutocorrectsAll` was introduced in RuboCop 1.56.
+</Note>
+
+---
+
+## Lint mode
+
+Pass `lintMode: true` in the `initialize` request to run only lint cops (equivalent to `rubocop -l`):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "method": "initialize",
+  "params": {
+    "initializationOptions": {
+      "lintMode": true
+    }
+  }
+}
+```
+
+<Note>
+  The `lintMode` parameter was introduced in RuboCop 1.55.
+</Note>
+
+---
+
+## Layout mode
+
+Pass `layoutMode: true` in the `initialize` request to run only layout cops (equivalent to `rubocop -x`):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "method": "initialize",
+  "params": {
+    "initializationOptions": {
+      "layoutMode": true
+    }
+  }
+}
+```
+
+<Note>
+  The `layoutMode` parameter was introduced in RuboCop 1.55.
+</Note>
+
+---
+
+## Enabling YJIT
+
+YJIT (Ruby's JIT compiler, available since Ruby 3.1) can be enabled to speed up the language server. Pass the `RUBY_YJIT_ENABLE=1` environment variable when launching the server:
+
+```bash
+env RUBY_YJIT_ENABLE=1 bundle exec rubocop --lsp
+```
+
+For Eglot:
+
+```lisp
+(add-to-list 'eglot-server-programs
+             '(ruby-mode . ("env" "RUBY_YJIT_ENABLE=1" "bundle" "exec" "rubocop" "--lsp")))
+```
+
+When YJIT is active, the server startup message includes `+YJIT`:
+
+```
+RuboCop 1.63.4 language server +YJIT initialized, PID 13501
+```
+
+For VS Code, the vscode-rubocop extension exposes a built-in `rubycopYjitEnabled` setting.
+
+---
+
+## LSP development API
+
+RuboCop exposes APIs for building custom language servers that use RuboCop as a backend:
+
+- `RuboCop::LSP.enable` — enables LSP mode (activates LSP-specific behavior such as autocorrection and short offense messages).
+- `RuboCop::LSP.disable` — disables LSP mode (useful in tests).
+- `RuboCop::LSP.enabled?` — query the current LSP mode state from within a custom cop.

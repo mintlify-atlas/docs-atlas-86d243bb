@@ -1,0 +1,138 @@
+---
+title: "Including and Excluding Files"
+description: "Control which files RuboCop inspects using AllCops Include and Exclude patterns, per-cop file scoping, subdirectory configs, and the --force-exclusion flag."
+keywords: ["rubocop", "include", "exclude", "glob", "AllCops", "force-exclusion", "file patterns"]
+---
+
+RuboCop performs a recursive file search starting from the directory it is run in (or directories given as command line arguments). Files are inspected if they match any pattern in `AllCops`/`Include`, or if they are extensionless with a Ruby interpreter hash-bang (`#!`). Files matching `AllCops`/`Exclude` are skipped. Hidden directories (names starting with `.`) are not searched by default.
+
+## AllCops Include and Exclude
+
+The default `include` list in RuboCop's `config/default.yml` covers common Ruby file extensions and well-known Ruby filenames (`Gemfile`, `Rakefile`, etc.). The default `Exclude` list skips `vendor/`, `tmp/`, `node_modules/`, and `.git/`.
+
+Here is an example configuration for a Rails project that excludes generated and framework-managed directories:
+
+```yaml
+AllCops:
+  Exclude:
+    - 'db/**/*'
+    - 'config/**/*'
+    - 'script/**/*'
+    - 'bin/{rails,rake}'
+```
+
+You can also use Ruby regexp patterns with the `!ruby/regexp` YAML tag:
+
+```yaml
+AllCops:
+  Exclude:
+    - !ruby/regexp /old_and_unused\.rb$/
+```
+
+### Including unusual files
+
+RuboCop's `Include` default covers most common Ruby files. If you need to include files with non-standard extensions, add them to `AllCops`/`Include`:
+
+```yaml
+AllCops:
+  Include:
+    - foo.unusual_extension
+    - '**/*.rb'
+    - '**/*.gemfile'
+    - '**/*.gemspec'
+    - '**/*.rake'
+    - '**/*.ru'
+    - '**/Gemfile'
+    - '**/Rakefile'
+```
+
+<Warning>
+Your `Include` list **overrides** the defaults from `default.yml` — it does not merge with them. If you add a custom entry, you must also copy any default patterns you still want.
+</Warning>
+
+To add entries without replacing the defaults, use `inherit_mode` to merge instead of override:
+
+```yaml
+inherit_mode:
+  merge:
+    - Include
+
+AllCops:
+  Include:
+    - foo.unusual_extension
+```
+
+See [Configuration Inheritance](/configuration/inheritance) for more on `inherit_mode`.
+
+## The --force-exclusion flag
+
+When you pass a specific file or directory as a command line argument, `AllCops`/`Exclude` patterns are not applied by default — RuboCop inspects the file regardless:
+
+```bash
+# Inspects foo.rb even if it's listed in AllCops/Exclude
+bundle exec rubocop foo.rb
+
+# Respects the Exclude list and skips foo.rb
+bundle exec rubocop --force-exclusion foo.rb
+```
+
+Use `--force-exclusion` when you want exclusion rules to apply even to explicitly specified files.
+
+## Path relativity
+
+In `.rubocop.yml` (and any config file whose name starts with `.rubocop`), paths are relative to the directory containing that config file.
+
+In other config files (e.g., `shared_defaults.yml`), paths are relative to the directory where `rubocop` is invoked.
+
+This matters when a cop has a path-based default. For example, if a cop defaults to `db/migrate/*.rb` and the cop is enabled in `db/migrate/.rubocop.yml`, you should set the path explicitly to `*.rb` — otherwise RuboCop looks for `db/migrate/db/migrate/*.rb`.
+
+## Deprecated glob patterns
+
+Two older glob styles are deprecated and should be updated:
+
+- `Rakefile` (bare filename) matched the file in any directory. Use `**/Rakefile` instead.
+- `config/**` matched files recursively under `config`. Use `config/**/*` instead.
+
+## Include and Exclude scope
+
+`Include` and `Exclude` under `AllCops` apply to the entire directory tree rooted at the config file's location. They are **not** shadowed by the same settings in `.rubocop.yml` files in subdirectories — unlike other parameters, which always use the nearest config file.
+
+<Note>
+This behavior can be overridden with the `--ignore-parent-exclusion` command line flag.
+</Note>
+
+## Cop-specific Include and Exclude
+
+You can scope individual cops to specific sets of files.
+
+**Limit a cop to certain files:**
+
+```yaml
+Rails/HasAndBelongsToMany:
+  Include:
+    - app/models/*.rb
+```
+
+**Exclude specific files from a cop:**
+
+```yaml
+Rails/HasAndBelongsToMany:
+  Exclude:
+    - app/models/problematic.rb
+```
+
+This is useful when you want a check to run only in a specific part of your project (e.g., model files, migration files) or to suppress a cop for a file that is not yet compliant.
+
+## Using subdirectory configs
+
+You can place a `.rubocop.yml` file in a subdirectory to apply settings specific to that subtree. The most common pattern is to inherit from the root config and override only what differs:
+
+```yaml
+# lib/legacy/.rubocop.yml
+inherit_from: ../../.rubocop.yml
+
+Metrics/MethodLength:
+  Max: 30
+```
+
+This is a practical approach for monorepos or projects with areas that legitimately need different rules (e.g., generated code, legacy modules).

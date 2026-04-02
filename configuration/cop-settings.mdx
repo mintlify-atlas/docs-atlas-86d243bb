@@ -1,0 +1,234 @@
+---
+title: "Configuring Cops"
+description: "Configure individual cops with Enabled, Severity, AutoCorrect, AllowedMethods, AllowedPatterns, and EnforcedStyle. Learn how to enable, disable, and fine-tune cop behavior."
+keywords: ["rubocop", "cop configuration", "Enabled", "Severity", "AutoCorrect", "AllowedMethods", "AllowedPatterns", "EnforcedStyle"]
+---
+
+Every cop supports a set of common configuration parameters, and many cops have additional parameters specific to their behavior. Cop names are specified as `Department/CopName`:
+
+```yaml
+Layout/LineLength:
+  Max: 99
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+```
+
+<Note>
+Qualifying a cop name with its department (e.g., `Style`) is recommended, but not required as long as the cop name is unique across all departments.
+</Note>
+
+## Enabled
+
+To disable a specific cop, set `Enabled: false`:
+
+```yaml
+Layout/LineLength:
+  Enabled: false
+```
+
+Most cops are enabled by default. To re-enable a cop that is disabled in a parent config:
+
+```yaml
+Metrics/MethodLength:
+  Enabled: true
+```
+
+### Enabling or disabling entire departments
+
+You can enable or disable all cops in a department at once:
+
+```yaml
+Style:
+  Enabled: false
+```
+
+Individual cop settings override department settings. This means you can disable a department and then opt specific cops back in:
+
+```yaml
+inherit_from: config_that_disables_the_metrics_department.yml
+
+Metrics/MethodLength:
+  Enabled: true
+
+Style:
+  Enabled: false
+
+Style/Alias:
+  Enabled: true
+```
+
+### Global defaults
+
+The `AllCops` section provides two global switches:
+
+```yaml
+AllCops:
+  DisabledByDefault: true   # all cops off by default; opt in individually
+  # EnabledByDefault: true  # all cops on, even those disabled in default.yml
+```
+
+`Lint/Syntax` is always enabled regardless of these settings.
+
+## Severity
+
+Each cop has a default severity based on its department — normally `warning` for `Lint` cops and `convention` for all others. You can override this per-cop or per-department.
+
+Available severity levels, from lowest to highest:
+
+| Level | Description |
+|-------|-------------|
+| `info` | Reported but does not cause a non-zero exit code |
+| `refactor` | Suggestion-level finding |
+| `convention` | Style guide violation (default for most cops) |
+| `warning` | Potential problem (default for Lint cops) |
+| `error` | Likely bug |
+| `fatal` | Syntax error; cannot be changed or disabled |
+
+```yaml
+Lint:
+  Severity: error
+
+Metrics/CyclomaticComplexity:
+  Severity: warning
+```
+
+<Note>
+`Lint/Syntax` always has `fatal` severity and cannot be disabled or reconfigured.
+</Note>
+
+## AutoCorrect
+
+Cops that support autocorrection accept an `AutoCorrect` setting that controls when correction is applied:
+
+<AccordionGroup>
+  <Accordion title="always (default)">
+    Autocorrection is applied whenever `--autocorrect` is used. `true` is treated as an alias for `always`.
+
+    ```yaml
+    Style/PerlBackrefs:
+      AutoCorrect: always
+    ```
+  </Accordion>
+  <Accordion title="contextual">
+    Autocorrection runs from the command line but is suppressed during LSP-based editing (e.g., `rubocop --lsp`, `rubocop --editor-mode`). Intentional user actions via `workspace/executeCommand` still trigger correction.
+
+    This mode also confines offense highlight ranges for `Metrics` cops to just the name (rather than the entire method or class body), reducing noise in editor displays.
+
+    ```yaml
+    Style/PerlBackrefs:
+      AutoCorrect: contextual
+    ```
+  </Accordion>
+  <Accordion title="disabled">
+    Autocorrection is never applied. `false` is treated as an alias for `disabled`.
+
+    ```yaml
+    Style/PerlBackrefs:
+      AutoCorrect: disabled
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## AllowedMethods
+
+Many cops can be configured to skip specific method names. `AllowedMethods` accepts a list of exact method name strings:
+
+```yaml
+Metrics/BlockLength:
+  AllowedMethods:
+    - refine
+    - class_methods
+    - instance_methods
+```
+
+Only bare method names are supported — qualified names like `Foo.bar` or `foo.bar` are not. For pattern-based exclusions, use `AllowedPatterns` instead.
+
+<Note>
+`IgnoredMethods` and `ExcludedMethods` are deprecated aliases for `AllowedMethods`. They still work, but you should migrate your configuration to use `AllowedMethods`.
+</Note>
+
+## AllowedPatterns
+
+`AllowedPatterns` provides regex-based exclusions. Each entry is treated as a regular expression — strings are automatically converted via `Regexp.new`, so the `!ruby/regexp` YAML tag is optional:
+
+```yaml
+Metrics/BlockLength:
+  AllowedPatterns:
+    # These two forms are equivalent:
+    - !ruby/regexp /\b(class|instance)_methods\b/
+    - '\b(class|instance)_methods\b'
+```
+
+What each pattern matches against depends on the cop:
+
+- **Metrics cops** (e.g., `BlockLength`, `MethodLength`) — matches the **method name**
+- **Layout/LineLength** — matches the **entire source line**
+- **Naming cops** (e.g., `MethodName`, `VariableName`) — matches the **identifier name**
+
+**Examples:**
+
+Allow methods starting with `test_` in `Metrics/MethodLength`:
+
+```yaml
+Metrics/MethodLength:
+  AllowedPatterns:
+    - ^test_
+```
+
+Allow long lines that contain URLs in `Layout/LineLength`:
+
+```yaml
+Layout/LineLength:
+  AllowedPatterns:
+    - '^\s*#\s*https?://'
+```
+
+<Note>
+`IgnoredPatterns` is a deprecated alias for `AllowedPatterns`. You should migrate your configuration to use `AllowedPatterns`.
+</Note>
+
+## EnforcedStyle
+
+Some cops support multiple valid styles and use an `EnforcedStyle` parameter to choose between them:
+
+```yaml
+Style/StringLiterals:
+  EnforcedStyle: double_quotes  # or: single_quotes
+```
+
+The valid values for `EnforcedStyle` vary by cop. Check the cop's documentation or look for the `SupportedStyles` key in `default.yml` to see available options.
+
+### StyleGuide
+
+The `StyleGuide` parameter links a cop to a specific anchor in the Ruby style guide:
+
+```yaml
+Lint/UselessAssignment:
+  StyleGuide: '#underscore-unused-vars'
+```
+
+Combined with `AllCops`/`StyleGuideBaseURL`, this produces a full URL:
+
+```yaml
+AllCops:
+  StyleGuideBaseURL: https://rubystyle.guide
+```
+
+The resulting URL becomes `https://rubystyle.guide#underscore-unused-vars`.
+
+## Details
+
+You can attach extra explanatory text to a cop's offense messages:
+
+```yaml
+Layout/LineLength:
+  Details: >-
+    If lines are too short, text becomes hard to read because you must
+    constantly jump from one line to the next while reading. If lines are too
+    long, the line jumping becomes too hard because you "lose the line" while
+    going back to the start of the next line. 80 characters is a good
+    compromise.
+```
+
+Details are only shown when running RuboCop with `--extra-details` or when `ExtraDetails: true` is set in `AllCops`.

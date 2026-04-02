@@ -1,0 +1,63 @@
+---
+title: "Installation"
+description: "Install RuboCop as a standalone gem or add it to your project with Bundler."
+---
+
+## Standalone installation
+
+Install RuboCop directly with the `gem` command:
+
+```bash
+gem install rubocop
+```
+
+This makes the `rubocop` executable available system-wide. Use this approach when you want to run RuboCop independently from any specific project's dependencies.
+
+## Installing with Bundler
+
+For project-level installation, add RuboCop to your `Gemfile`:
+
+```ruby
+gem 'rubocop', require: false
+```
+
+<Note>
+  Set `require: false` because RuboCop is a command-line tool, not a library your application loads at runtime. This prevents it from being required when your app boots.
+</Note>
+
+Then install it with:
+
+```bash
+bundle install
+```
+
+Run RuboCop via Bundler to ensure the correct version is used:
+
+```bash
+bundle exec rubocop
+```
+
+## Version pinning
+
+RuboCop is stable between minor versions — breaking changes are reserved for major releases. To prevent an unexpected update from changing which offenses are reported, use the `~>` conservative version lock in your `Gemfile`:
+
+```ruby
+gem 'rubocop', '~> 1.86', require: false
+```
+
+The `~>` operator allows patch-level updates (e.g. `1.86.x`) but prevents minor-version bumps. This is the recommended approach for project gems where consistent behavior across team members and CI matters.
+
+See the [versioning policy](/about/versioning) for details on how RuboCop handles breaking changes and new cops.
+
+## Extension gems
+
+RuboCop's core gem focuses on general Ruby style. Additional cop sets are distributed as separate gems:
+
+| Gem | Purpose |
+|-----|---------|
+| `rubocop-rails` | Rails-specific cops |
+| `rubocop-rspec` | RSpec-specific cops |
+| `rubocop-performance` | Performance-related cops |
+| `rubocop-minitest` | Minitest-specific cops |
+
+Install these the same way — add them to your `Gemfile` with `require: false` and enable them in your `.rubocop.yml` via the `plugins` key. See [Plugins](/extensions/plugins) for details.

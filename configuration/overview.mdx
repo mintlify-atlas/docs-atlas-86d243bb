@@ -1,0 +1,165 @@
+---
+title: "Configuration Overview"
+description: "Configure RuboCop's behavior using a .rubocop.yml file. Learn about config file locations, the AllCops section, ERB pre-processing, and how defaults work."
+keywords: ["rubocop", "configuration", "rubocop.yml", "AllCops", "TargetRubyVersion", "setup"]
+---
+
+RuboCop's behavior is controlled via a `.rubocop.yml` configuration file. It lets you enable or disable specific cops (checks) and alter their behavior through parameters. The file can be placed in your project directory, home directory, or XDG config directory.
+
+A minimal configuration file looks like this:
+
+```yaml
+inherit_from: ../.rubocop.yml
+
+Style/Encoding:
+  Enabled: false
+
+Layout/LineLength:
+  Max: 99
+```
+
+For more specific configuration topics, see:
+
+- [Configuration Inheritance](/configuration/inheritance) — `inherit_from`, `inherit_gem`, and `inherit_mode`
+- [Including and Excluding Files](/configuration/include-exclude) — controlling which files RuboCop inspects
+- [Configuring Cops](/configuration/cop-settings) — `Enabled`, `Severity`, `AutoCorrect`, `AllowedMethods`, `AllowedPatterns`
+
+## Config file locations
+
+RuboCop searches for configuration starting from the directory of the inspected file and works upward to the root directory. If no config file is found, it checks the project root's `.config` directory and global user locations.
+
+The search order, from highest to lowest priority, is:
+
+1. The file passed via `--config` on the command line (skips all other search)
+2. `.rubocop.yml` in the inspected file's directory, then each parent directory up to the project root
+3. `.config/.rubocop.yml` at the project root
+4. `.config/rubocop/config.yml` at the project root
+5. `~/.rubocop.yml`
+6. `$XDG_CONFIG_HOME/rubocop/config.yml` (defaults to `~/.config/rubocop/config.yml`)
+7. RuboCop's built-in `default.yml`
+
+If both a dotfile and a `.config/` variant exist, the dotfile takes precedence.
+
+**Example:** If RuboCop is invoked from `/path/to/project/lib/utils`, it checks these locations in order:
+
+```
+/path/to/project/lib/utils/.rubocop.yml
+/path/to/project/lib/.rubocop.yml
+/path/to/project/.rubocop.yml
+/path/to/project/.config/.rubocop.yml
+/path/to/project/.config/rubocop/config.yml
+~/.rubocop.yml
+~/.config/rubocop/config.yml
+```
+
+<Note>
+If you pass `--config` on the command line, RuboCop uses only that file. The directory search described above does not apply.
+</Note>
+
+## The AllCops section
+
+The `AllCops` section configures global behavior that applies to all cops. Common options include:
+
+```yaml
+AllCops:
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  Include:
+    - '**/*.rb'
+    - '**/Rakefile'
+  Exclude:
+    - 'vendor/**/*'
+    - 'tmp/**/*'
+  DisabledByDefault: false
+  EnabledByDefault: false
+```
+
+### TargetRubyVersion
+
+Some cops behave differently depending on which Ruby version your project targets. Set `TargetRubyVersion` to the oldest Ruby version your project supports:
+
+```yaml
+AllCops:
+  TargetRubyVersion: 3.1
+```
+
+If `TargetRubyVersion` is not set, RuboCop checks these files in order to detect the version: `*.gemspec`, `.ruby-version`, `mise.toml`, `.tool-versions`, and `Gemfile.lock`.
+
+You can also set the target version with the `RUBOCOP_TARGET_RUBY_VERSION` environment variable, which overrides all other sources including `.rubocop.yml`:
+
+```bash
+RUBOCOP_TARGET_RUBY_VERSION=3.3 rubocop
+```
+
+### NewCops
+
+Cops introduced between major versions have a special `pending` status and are not enabled by default. Use `NewCops` to control this behavior:
+
+```yaml
+AllCops:
+  NewCops: enable    # enable all pending cops
+  # NewCops: disable # disable all pending cops
+  # NewCops: pending # default: show a warning (default)
+```
+
+### DisabledByDefault / EnabledByDefault
+
+To flip the default so all cops are opt-in rather than opt-out:
+
+```yaml
+AllCops:
+  DisabledByDefault: true
+```
+
+With `DisabledByDefault: true`, only cops explicitly set to `Enabled: true` in your configuration will run. `Lint/Syntax` is always enabled regardless of this setting.
+
+## Setting the parser engine
+
+RuboCop chooses its parser engine automatically since version 1.75. You can still set it explicitly:
+
+```yaml
+AllCops:
+  ParserEngine: parser_prism
+  TargetRubyVersion: 3.3
+```
+
+Available values:
+- `default` — RuboCop selects automatically
+- `parser_whitequark` — supports Ruby 2.0–3.4
+- `parser_prism` — supports Ruby 3.3 and above (generally faster)
+
+## ERB pre-processing
+
+Configuration files are pre-processed with ERB before being parsed. This lets you generate dynamic config at load time. For example, you can exclude all files that Git ignores:
+
+```yaml
+AllCops:
+  Exclude:
+  <% `git status --ignored --porcelain`.lines.grep(/^!! /).each do |path| %>
+    - <%= path.sub(/^!! /, '').sub(/\/$/, '/**/*') %>
+  <% end %>
+```
+
+## How defaults work
+
+RuboCop ships with a [`config/default.yml`](https://github.com/rubocop/rubocop/blob/master/config/default.yml) file that every configuration inherits from automatically. Your `.rubocop.yml` only needs to specify settings that differ from these defaults.
+
+If no `.rubocop.yml` is found in the project, home, or XDG directories, `config/default.yml` is used as-is.
+
+### Active Support extensions
+
+To enable cops that check Active Support extension methods (such as `Style/HashExcept`):
+
+```yaml
+AllCops:
+  ActiveSupportExtensionsEnabled: true
+```
+
+### Frozen string literals
+
+If you run Ruby with `RUBYOPT=--enable=frozen-string-literal`, configure RuboCop to match:
+
+```yaml
+AllCops:
+  StringLiteralsFrozenByDefault: true
+```

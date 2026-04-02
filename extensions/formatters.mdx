@@ -1,0 +1,329 @@
+---
+title: "Output Formatters"
+description: "Control RuboCop's output format with built-in formatters, multiple simultaneous outputs, and custom formatter classes."
+---
+
+RuboCop ships with a variety of output formatters suited to interactive use, CI systems, and machine consumption. You can switch formatters with the `-f`/`--format` flag, redirect output with `-o`/`--out`, and run multiple formatters simultaneously.
+
+## Choosing a formatter
+
+```bash
+rubocop --format clang
+rubocop -f json
+```
+
+Some formatters produce **machine-parsable** output and are considered stable public APIs. The rest are intended for human readers; parsing their output is discouraged.
+
+## Built-in formatters
+
+| Formatter | Flag | Machine-parsable | Use case |
+|-----------|------|-----------------|----------|
+| Progress (default) | `progress` | | Interactive terminal use |
+| Clang | `clang` | | Detailed offenses with source context |
+| Simple | `simple` | | Compact human-readable output |
+| Quiet | `quiet` | | Suppress output when no offenses are found |
+| Fuubar | `fuubar` | | Progress bar with real-time offense reporting |
+| Pacman | `pacman` | | Fun progress indicator |
+| Emacs | `emacs` | Yes | Emacs-compatible one-offense-per-line output |
+| JSON | `json` | Yes | Machine consumption and custom tooling |
+| JUnit | `junit` | Yes | CI systems such as Jenkins |
+| TAP | `tap` | Yes | Test Anything Protocol consumers |
+| GitHub Actions | `github` | | GitHub Actions workflow annotations |
+| HTML | `html` | | Shareable HTML report for CI artifacts |
+| Markdown | `markdown` | | Markdown report for pull request comments |
+| File List | `files` | Yes | Pipe file names to other tools |
+| Offense Count | `offenses` | | Overview of which cops trigger the most |
+| Worst Offenders | `worst` | | Find files needing the most attention |
+
+## Formatter details
+
+### Progress (default)
+
+Prints one character per file (`.` for clean, a severity letter for offenses) then shows all offenses at the end in Clang format.
+
+```bash
+$ rubocop
+Inspecting 26 files
+..W.C....C..CWCW.C...WC.CC
+
+Offenses:
+
+lib/foo.rb:6:5: C: Style/Documentation: Missing top-level class documentation comment.
+    class Foo
+    ^^^^^
+
+26 files inspected, 46 offenses detected
+```
+
+### Clang
+
+Shows each offense with the surrounding source line and a caret indicator — the same style used by the Clang compiler.
+
+```bash
+$ rubocop --format clang test.rb
+test.rb:1:5: C: Naming/MethodName: Use snake_case for method names.
+def badName
+    ^^^^^^^
+```
+
+### Simple
+
+One offense per line with no source context; compact and easy to scan.
+
+```bash
+$ rubocop --format simple test.rb
+== test.rb ==
+C:  1:  5: Naming/MethodName: Use snake_case for method names.
+W:  4:  5: Layout/DefEndAlignment: end at 4, 4 is not aligned with if at 2, 2
+
+1 file inspected, 2 offenses detected
+```
+
+### Quiet
+
+Behaves like Simple when there are offenses. Produces no output at all when the run is clean.
+
+### Fuubar
+
+Displays a real-time progress bar and prints offenses in Clang format as soon as they are detected. Inspired by the Fuubar formatter for RSpec.
+
+```bash
+$ rubocop --format fuubar
+lib/foo.rb:1:1: C: Naming/MethodName: Use snake_case for method names.
+def badName
+    ^^^^^^^
+ 22/53 files |======== 43 ========>                           |  ETA: 00:00:02
+```
+
+### Emacs
+
+**Machine-parsable.** One offense per line using the format Emacs's `compilation-mode` understands. Works with many other tools that consume this format.
+
+```bash
+$ rubocop --format emacs test.rb
+/home/user/test.rb:1:1: C: Naming/MethodName: Use snake_case for method names.
+/home/user/test.rb:2:3: C: Style/IfUnlessModifier: Favor modifier if/unless usage.
+```
+
+### JSON
+
+**Machine-parsable.** Full structured output including metadata, per-file results, offense location details, and a summary.
+
+```bash
+$ rubocop --format json
+```
+
+```json
+{
+  "metadata": {
+    "rubocop_version": "1.84.2",
+    "ruby_engine": "ruby",
+    "ruby_version": "3.4.8",
+    "ruby_patchlevel": "72",
+    "ruby_platform": "arm64-darwin24"
+  },
+  "files": [
+    {
+      "path": "lib/bar.rb",
+      "offenses": [
+        {
+          "severity": "convention",
+          "message": "Line is too long. [81/80]",
+          "cop_name": "Layout/LineLength",
+          "corrected": true,
+          "correctable": true,
+          "location": {
+            "start_line": 546,
+            "start_column": 80,
+            "last_line": 546,
+            "last_column": 84,
+            "length": 4,
+            "line": 546,
+            "column": 80
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "offense_count": 1,
+    "target_file_count": 1,
+    "inspected_file_count": 1
+  }
+}
+```
+
+### JUnit
+
+**Machine-parsable.** XML output following the JUnit schema, accepted by Jenkins and most other CI systems. Use `--display-only-failed` to omit passing test cases and keep the file size manageable.
+
+```bash
+$ rubocop --format junit --out test-reports/junit.xml
+```
+
+### TAP
+
+**Machine-parsable.** Follows the [Test Anything Protocol](https://testanything.org), useful for TAP-aware CI consumers.
+
+```bash
+$ rubocop --format tap
+1..3
+not ok 1 - lib/rubocop.rb
+# lib/rubocop.rb:2:3: C: Style/Documentation: ...
+ok 2 - spec/spec_helper.rb
+not ok 3 - exe/rubocop
+```
+
+### GitHub Actions
+
+Formats offenses as [GitHub Actions workflow commands](https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions), which appear as annotations in the GitHub UI.
+
+```bash
+$ rubocop --format github
+::error file=lib/foo.rb,line=6,col=5::Style/Documentation: Missing top-level class documentation comment.
+```
+
+Offenses below the configured `--fail-level` are emitted as warnings rather than errors.
+
+### HTML
+
+Generates a self-contained HTML report, useful for CI artifacts or sharing with team members.
+
+```bash
+$ rubocop --format html -o rubocop.html
+```
+
+### Markdown
+
+Generates a Markdown report suitable for pasting into pull request comments.
+
+```bash
+$ rubocop --format markdown -o rubocop.md
+```
+
+### File List
+
+**Machine-parsable.** Prints only the paths of files that have offenses, one per line. Pipe directly into other tools:
+
+```bash
+$ rubocop --format files | xargs vim
+```
+
+### Offense Count
+
+Summarizes how many offenses each cop triggered, sorted descending. Useful when first applying RuboCop to a large codebase.
+
+```bash
+$ rubocop --format offenses
+
+36   Layout/LineLength [Safe Correctable]
+18   Style/StringLiterals [Safe Correctable]
+13   Style/Documentation
+--
+67  Total in 31 files
+```
+
+### Worst Offenders
+
+Lists files sorted by total offense count. Useful for identifying where to focus cleanup effort.
+
+```bash
+$ rubocop --format worst
+
+89  this/file/is/really/bad.rb
+2   much/better.rb
+--
+91  Total in 2 files
+```
+
+## Redirecting output to a file
+
+Use `-o`/`--out` to write output to a file. The flag applies to the **immediately preceding** `-f`/`--format`:
+
+```bash
+# Write progress to $stdout, JSON to rubocop.json
+rubocop --format progress --format json --out rubocop.json
+
+# Write progress to result.txt, simple to $stdout
+rubocop --out result.txt --format simple
+```
+
+## Using multiple formatters simultaneously
+
+Specify `-f`/`--format` more than once to run several formatters in parallel:
+
+```bash
+# Progress to $stdout and offense count summary also to $stdout
+rubocop --format progress --format offenses
+
+# Progress to $stdout and JSON to a file
+rubocop --format progress --format json --out rubocop.json
+```
+
+## Writing a custom formatter
+
+Subclass `RuboCop::Formatter::BaseFormatter` and override whichever lifecycle methods you need:
+
+```ruby
+# my_custom_formatter.rb
+class MyCustomFormatter < RuboCop::Formatter::BaseFormatter
+  # Called once before any files are inspected.
+  # @param target_files [Array<String>] all file paths to be inspected
+  def started(target_files)
+    output.puts "Inspecting #{target_files.count} files..."
+  end
+
+  # Called at the start of each file inspection.
+  # @param file [String] the file path
+  # @param options [Hash] currently always empty
+  def file_started(file, options)
+  end
+
+  # Called at the end of each file inspection.
+  # @param file [String] the file path
+  # @param offenses [Array<RuboCop::Cop::Offense>] detected offenses
+  def file_finished(file, offenses)
+    return if offenses.empty?
+
+    offenses.each do |offense|
+      output.puts "#{file}:#{offense.line} [#{offense.cop_name}] #{offense.message}"
+    end
+  end
+
+  # Called after all files are inspected (or after user interruption).
+  # @param inspected_files [Array<String>] paths that were actually inspected
+  def finished(inspected_files)
+    output.puts "Done. Inspected #{inspected_files.count} files."
+  end
+end
+```
+
+The `output` attribute is the IO object (either `$stdout` or a file opened by `-o`). All writes should go through `output`, not directly to `$stdout`.
+
+### Lifecycle method order
+
+For a run inspecting two files, RuboCop calls your formatter methods in this order:
+
+```
+initialize(output, options)
+started([file1, file2])
+  file_started(file1, {})
+  file_finished(file1, [offenses...])
+  file_started(file2, {})
+  file_finished(file2, [offenses...])
+finished([file1, file2])
+```
+
+### Using a custom formatter
+
+Load the file with `--require` and name the class with `--format`:
+
+```bash
+rubocop --require ./my_custom_formatter --format MyCustomFormatter
+```
+
+<Note>
+  The path passed to `--require` goes directly to `Kernel.require`. If your file is not in `$LOAD_PATH`, prefix it with `./` for a path relative to the current directory, or use an absolute path.
+</Note>
+
+For further reference, see the [`RuboCop::Formatter::BaseFormatter` API docs](https://www.rubydoc.info/gems/rubocop/RuboCop/Formatter/BaseFormatter) and [`RuboCop::Cop::Offense`](https://www.rubydoc.info/gems/rubocop/RuboCop/Cop/Offense).

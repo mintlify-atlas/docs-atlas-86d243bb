@@ -1,0 +1,73 @@
+---
+title: "Compatibility"
+description: "Ruby runtime and code analysis version support for RuboCop, including the support matrix and parser engine options."
+---
+
+RuboCop officially supports MRI (CRuby) and JRuby at runtime:
+
+- **MRI 2.7+**
+- **JRuby 9.4+**
+
+The oldest supported JRuby version is derived from the oldest compatible MRI version.
+
+<Note>
+  RuboCop may work with other Ruby implementations, but it is tested and supported only on MRI and JRuby.
+</Note>
+
+## Code analysis vs. runtime support
+
+Runtime support (which Ruby version runs RuboCop itself) is distinct from code analysis support. **RuboCop can analyze code targeting Ruby 2.0+ regardless of the Ruby version it runs on.**
+
+Use the `TargetRubyVersion` option in your `.rubocop.yml` to tell RuboCop which Ruby version your project targets:
+
+```yaml
+AllCops:
+  TargetRubyVersion: 3.2
+```
+
+See the [configuration overview](/configuration/overview) for more details on this setting.
+
+## Support matrix
+
+RuboCop follows MRI's own support policy, targeting all officially supported MRI releases (typically the last three). To give projects extra time to migrate, RuboCop customarily provides support for approximately one year after a MRI version reaches end-of-life.
+
+The table below shows the **runtime** support matrix — the last RuboCop version that runs on each Ruby version.
+
+| Runtime Ruby version | Last supported RuboCop version |
+| -------------------- | ------------------------------ |
+| 1.9                  | 0.41                           |
+| 2.0                  | 0.50                           |
+| 2.1                  | 0.57                           |
+| 2.2                  | 0.68                           |
+| 2.3                  | 0.81                           |
+| 2.4                  | 1.12                           |
+| 2.5                  | 1.28                           |
+| 2.6                  | 1.50                           |
+| 2.7                  | current                        |
+| 3.0                  | current                        |
+| 3.1                  | current                        |
+| 3.2                  | current                        |
+| 3.3                  | current                        |
+| 3.4                  | current                        |
+
+## Parser engines
+
+RuboCop supports two parser backends, configured via the `ParserEngine` option in `.rubocop.yml`:
+
+**`parser_whitequark`** — uses the [Parser](https://github.com/whitequark/parser) gem. Supports analyzing code targeting Ruby 2.0+.
+
+**`parser_prism`** — uses the [Prism](https://github.com/ruby/prism) translation layer. Supports analyzing Ruby 3.3+ code and is generally faster.
+
+```yaml
+AllCops:
+  ParserEngine: parser_prism
+  TargetRubyVersion: 3.4
+```
+
+<Tip>
+  Since RuboCop 1.75, `parser_prism` is used by default when `TargetRubyVersion` is set to 3.4 or higher.
+</Tip>
+
+## Forward compatibility
+
+RuboCop may ship experimental support for features from in-development Ruby versions before they are officially released. Such support may change to track upstream changes in Ruby.

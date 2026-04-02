@@ -1,0 +1,194 @@
+---
+title: "Metrics cops"
+description: "Metrics cops measure properties of your code such as method length, class length, and cyclomatic complexity, and warn when they exceed configurable thresholds."
+---
+
+Metrics cops deal with properties of source code that can be measured, such as class length, method length, and cyclomatic complexity. Each Metrics cop has a `Max` configuration parameter.
+
+When you run `rubocop --auto-gen-config`, the `Max` for each Metrics cop is set to the highest value found in your codebase, letting you start from a passing baseline and gradually tighten limits over time.
+
+## Key cops
+
+<AccordionGroup>
+  <Accordion title="Metrics/AbcSize (default Max: 17)">
+    Checks that the ABC size of methods is not higher than the configured maximum. ABC stands for **Assignments**, **Branches** (method calls), and **Conditions**. The score is the vector magnitude `√(A² + B² + C²)`.
+
+    Interpreting ABC size:
+    - `<= 17` — satisfactory
+    - `18–30` — unsatisfactory
+    - `> 30` — dangerous
+
+    ```yaml
+    Metrics/AbcSize:
+      Max: 17
+    ```
+
+    You can exclude specific methods using `AllowedMethods` or `AllowedPatterns`.
+  </Accordion>
+
+  <Accordion title="Metrics/BlockLength (default Max: 25)">
+    Checks if the length of a block exceeds the configured maximum. Comment lines are not counted by default.
+
+    Use `CountAsOne` to fold multi-line constructs (arrays, hashes, heredocs, method calls) into a single line for counting purposes.
+
+    ```yaml
+    Metrics/BlockLength:
+      Max: 25
+      CountAsOne: ['array', 'hash', 'heredoc']
+      AllowedMethods:
+        - refine
+    ```
+
+    <Note>
+      This cop does not apply to `Struct` definitions. It also excludes `.gemspec` files by default.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Metrics/ClassLength (default Max: 100)">
+    Checks if the length of a class exceeds the configured maximum. Also applies to `Struct` definitions.
+
+    ```ruby
+    # bad — class exceeds Max lines
+    class VeryLongClass
+      # ... more than 100 lines of code ...
+    end
+    ```
+
+    ```yaml
+    Metrics/ClassLength:
+      Max: 100
+      CountAsOne: ['array', 'hash', 'heredoc']
+    ```
+  </Accordion>
+
+  <Accordion title="Metrics/CyclomaticComplexity (default Max: 7)">
+    Checks that the cyclomatic complexity of methods is not higher than the configured maximum. Cyclomatic complexity is the number of linearly independent paths through a method.
+
+    Each decision point adds one to the count:
+    - `if` / `unless` / `?:` — +1
+    - `&&` / `and` / `||` / `or` — +1
+    - loops (`while`, `until`, `for`, iterator blocks) — +1
+
+    ```ruby
+    def each_child_node(*types)         # starts at 1
+      unless block_given?               # unless: +1
+        return to_enum(__method__, *types)
+      end
+
+      children.each do |child|          # each: +1
+        next unless child.is_a?(Node)   # unless: +1
+
+        yield child if types.empty? ||  # if: +1, ||: +1
+                       types.include?(child.type)
+      end
+    end                                 # total: 6
+    ```
+
+    ```yaml
+    Metrics/CyclomaticComplexity:
+      Max: 7
+    ```
+  </Accordion>
+
+  <Accordion title="Metrics/MethodLength (default Max: 10)">
+    Checks if the length of a method exceeds the configured maximum. Comment lines are not counted by default.
+
+    ```ruby
+    # bad — method body exceeds 10 lines
+    def process_order(order)
+      validate_order(order)
+      apply_discounts(order)
+      calculate_tax(order)
+      set_shipping(order)
+      notify_warehouse(order)
+      send_confirmation(order)
+      update_inventory(order)
+      log_order(order)
+      archive(order)
+      finalize(order)  # 11th line — offense
+    end
+    ```
+
+    ```yaml
+    Metrics/MethodLength:
+      Max: 10
+      CountAsOne: ['array', 'hash', 'heredoc']
+    ```
+  </Accordion>
+
+  <Accordion title="Metrics/ModuleLength (default Max: 100)">
+    Checks if the length of a module exceeds the configured maximum. Follows the same rules as `Metrics/ClassLength`.
+
+    ```yaml
+    Metrics/ModuleLength:
+      Max: 100
+      CountAsOne: ['array', 'hash', 'heredoc']
+    ```
+  </Accordion>
+
+  <Accordion title="Metrics/ParameterLists (default Max: 5)">
+    Checks for methods with too many parameters. Keyword arguments can optionally be excluded from the count.
+
+    ```ruby
+    # bad (with default Max: 5)
+    def create_user(name, email, age, role, team, department)
+    end
+
+    # good
+    def create_user(name, email, options = {})
+    end
+    ```
+
+    ```yaml
+    Metrics/ParameterLists:
+      Max: 5
+      CountKeywordArgs: true
+      MaxOptionalParameters: 3
+    ```
+  </Accordion>
+
+  <Accordion title="Metrics/PerceivedComplexity (default Max: 8)">
+    Produces a complexity score that models the cognitive load experienced when reading a method. Unlike `CyclomaticComplexity`, it counts `else` branches and weights `when` nodes at less than a full point.
+
+    ```ruby
+    def my_method           # 1
+      if cond               # 1
+        case var            # 2 (0.8 + 4 × 0.2, rounded)
+        when 1 then func_one
+        when 2 then func_two
+        when 3 then func_three
+        when 4..10 then func_other
+        end
+      else                  # 1
+        do_something until a && b  # 2
+      end
+    end                     # total: 7
+    ```
+
+    ```yaml
+    Metrics/PerceivedComplexity:
+      Max: 8
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Auto-generating thresholds
+
+If you're introducing RuboCop to an existing codebase, generate a baseline that matches your current code:
+
+```bash
+rubocop --auto-gen-config
+```
+
+This creates a `.rubocop_todo.yml` file with `Max` values set to the highest found values. Include it from your `.rubocop.yml` and gradually lower the limits over time.
+
+```yaml
+# .rubocop.yml
+inherit_from: .rubocop_todo.yml
+```
+
+## Related pages
+
+- [Auto-gen config](/configuration/auto-gen-config) — generating a baseline configuration
+- [Cop settings](/configuration/cop-settings) — configuring `Max`, `AllowedMethods`, and `CountAsOne`
+- [Cops overview](/cops/overview) — all departments at a glance

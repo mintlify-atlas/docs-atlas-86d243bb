@@ -1,0 +1,120 @@
+---
+title: "Model Context Protocol (MCP)"
+description: "Expose RuboCop inspection and autocorrection to AI coding assistants via the Model Context Protocol."
+---
+
+RuboCop includes a built-in [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that lets AI-powered development tools — such as Claude, Cursor, and Windsurf — run RuboCop analysis and autocorrection directly from the AI assistant's context.
+
+<Note>
+  The built-in MCP server was introduced in RuboCop 1.85.
+</Note>
+
+<Warning>
+  This feature is experimental. Its behavior and interface may change in future releases.
+</Warning>
+
+The MCP server runs as a long-lived stdio process, sharing the same design philosophy as [Server Mode](/usage/server-mode) and [LSP](/usage/lsp): a single warm process handles all requests without the cost of spawning a new RuboCop process each time.
+
+---
+
+## Prerequisites
+
+The `mcp` gem is required but is not bundled with RuboCop. Install it separately:
+
+<Tabs>
+  <Tab title="Bundler">
+    Add to your `Gemfile`:
+
+    ```ruby
+    gem 'mcp', '~> 0.6'
+    ```
+
+    Then install:
+
+    ```bash
+    bundle install
+    ```
+  </Tab>
+  <Tab title="gem install">
+    ```bash
+    gem install mcp
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Available tools
+
+The MCP server exposes two tools to connected clients:
+
+<AccordionGroup>
+  <Accordion title="rubocop_inspection">
+    Inspect Ruby code for RuboCop offenses. Returns detected offenses as JSON.
+
+    **Parameters:**
+
+    | Name | Description |
+    |------|-------------|
+    | `path` | Path to a file on disk to inspect. |
+    | `source_code` | Inline Ruby source to inspect (alternative to `path`). |
+
+    Provide either `path` or `source_code`, not both.
+  </Accordion>
+
+  <Accordion title="rubocop_autocorrection">
+    Autocorrect RuboCop offenses in Ruby code.
+
+    **Parameters:**
+
+    | Name | Type | Description |
+    |------|------|-------------|
+    | `path` | string | Path to a file on disk to correct. |
+    | `source_code` | string | Inline Ruby source to correct (alternative to `path`). |
+    | `safety` | boolean | `true` (default) applies only safe corrections; `false` includes unsafe corrections. |
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Client configuration
+
+<Note>
+  `rubocop --mcp` is intended to be invoked by an MCP client, not run manually by users.
+</Note>
+
+<Tabs>
+  <Tab title="Claude Code">
+    Register the MCP server with the `claude` CLI:
+
+    ```bash
+    claude mcp add rubocop -- bundle exec rubocop --mcp
+    ```
+  </Tab>
+
+  <Tab title="JSON configuration">
+    Many MCP clients (VS Code, Cursor, Windsurf, and others) read a JSON configuration file.
+    The exact file path varies by client — consult your client's documentation.
+
+    ```json
+    {
+      "mcpServers": {
+        "rubocop": {
+          "type": "stdio",
+          "command": "bundle",
+          "args": [
+            "exec",
+            "rubocop",
+            "--mcp"
+          ],
+          "cwd": "/path/to/your/project"
+        }
+      }
+    }
+    ```
+
+    Set `cwd` to your project root so RuboCop loads the correct `.rubocop.yml`.
+  </Tab>
+</Tabs>
+
+For a full list of MCP-compatible clients, see the [MCP Clients directory](https://modelcontextprotocol.io/clients).
